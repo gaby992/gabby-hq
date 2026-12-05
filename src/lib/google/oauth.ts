@@ -86,7 +86,7 @@ async function tokenRequest(params: Record<string, string>): Promise<TokenRespon
   })
   const json = await res.json().catch(() => null)
   if (!res.ok || !json?.access_token) {
-    throw new GoogleError(json?.error_description ?? json?.error ?? `Google token HTTP ${res.status}`)
+    throw new GoogleError(`${json?.error_description ?? json?.error ?? 'sin detalle'} (token ${res.status}${json?.error ? ` ${json.error}` : ''})`)
   }
   return json as TokenResponse
 }
