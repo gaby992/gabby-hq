@@ -103,7 +103,11 @@ async function llamar(method: string, path: string, body?: unknown): Promise<Rec
   if (!res.ok) {
     // Gone / not found on delete or patch: the event is already not there.
     if ((res.status === 404 || res.status === 410) && method !== 'POST') return null
-    throw new GoogleError(json?.error?.message ?? `Calendar HTTP ${res.status}`)
+    // Keep Google's reason ("Bad Request" alone says nothing).
+    const det = json?.error?.errors?.[0]
+    const extra = det ? ` [${det.reason ?? ''}${det.message && det.message !== json?.error?.message ? `: ${det.message}` : ''}]` : ''
+    console.error(`[calendar] ${method} ${res.status}: ${JSON.stringify(json?.error ?? json).slice(0, 500)}`)
+    throw new GoogleError(`${json?.error?.message ?? `Calendar HTTP ${res.status}`}${extra}`)
   }
   return json
 }
