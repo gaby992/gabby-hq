@@ -177,7 +177,9 @@ export async function accessToken(conn: ConexionRow): Promise<string> {
   const t = await tokenRequest({ refresh_token: descifrar(conn.refresh_token_enc), grant_type: 'refresh_token' })
   cache.set(conn.id, { token: t.access_token, expira: Date.now() + t.expires_in * 1000 })
   // Best-effort "último uso" for the Settings card.
-  void createServerClient().from('conexiones_google').update({ ultimo_uso: new Date().toISOString() }).eq('id', conn.id)
+  // The query builder only runs when awaited: a bare `void` never wrote it.
+  const { error } = await createServerClient().from('conexiones_google').update({ ultimo_uso: new Date().toISOString() }).eq('id', conn.id)
+  if (error) console.warn(`[google] ultimo_uso: ${error.message}`)
   return t.access_token
 }
 
