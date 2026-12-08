@@ -61,6 +61,12 @@ export async function moverTarea(ids: string[], destino: Horizonte, opts: { espe
   const avisos = avisosDe(sync)
 
   const quien = limpiarQuien(opts.esperando_a)
+  // 👥 Equipo: handed to Doe or Frey → she gets the mail with her link.
+  let avisoEquipo = ''
+  if (destino === 'esperando' && quien) {
+    const { miembroDe, avisarAsignacion } = await import('@/lib/equipo')
+    if (miembroDe(quien)) avisoEquipo = (await Promise.all(rows.map((t) => avisarAsignacion(t.id)))).filter(Boolean).join('\n')
+  }
   const lineas = rows.map((t) => {
     switch (destino) {
       case 'esperando':
@@ -71,7 +77,7 @@ export async function moverTarea(ids: string[], destino: Horizonte, opts: { espe
         return `${HORIZONTE_EMOJI[destino]} ${etiqueta(t)} → ${HORIZONTE_LABELS[destino]} (${formatVenceEs(fecha!)})`
     }
   })
-  return conAvisos(lineas.join('\n'), avisos)
+  return conAvisos(lineas.join('\n') + (avisoEquipo ? `\n${avisoEquipo}` : ''), avisos)
 }
 
 /** "la de TOTT ya no está esperando": back to 'abierta', date untouched. */

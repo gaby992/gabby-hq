@@ -25,6 +25,7 @@ import type { Cambios } from '@/lib/parser'
 import type { Priority } from '@/types'
 import { sinHtml } from '@/lib/asistente/html'
 import { ejecutarNota } from '@/lib/asistente/notas-bot'
+import { avisarAsignacion, miembroDe, parsearAsignacion } from '@/lib/equipo'
 import type { NotaEmpresa } from '@/types'
 
 // ── La llave ─────────────────────────────────────────────────────────────
@@ -239,6 +240,10 @@ export const HERRAMIENTAS: Herramienta[] = [
               importante: { type: 'boolean', description: 'true = con estrella ★ (lo primero del día).' },
               minutos: { type: 'number', description: 'Cuánto tarda, solo si ella lo dijo.' },
               proyecto: { type: 'string', description: 'Nombre de un proyecto existente, si es un paso de ese proyecto.' },
+              asignar_a: { type: 'string', description: 'Para darle la tarea a alguien del equipo: "Doe" o "Frey". Queda en su página, le llega un correo y en el tablero de Gabby queda en ⏳ Esperando. "fecha" es la entrega.' },
+              descripcion: { type: 'string', description: 'Descripción de la tarea (el Loom, instrucciones…), tal como ella la dio.' },
+              link: { type: 'string', description: 'Link principal de la tarea, si lo dio.' },
+              inicio: { type: 'string', description: 'Fecha de inicio YYYY-MM-DD, si la dio.' },
             },
             required: ['titulo'],
             additionalProperties: false,
@@ -256,7 +261,13 @@ export const HERRAMIENTAS: Herramienta[] = [
       const proyectos = await listarProyectos().catch(() => [])
       const out: string[] = []
       for (const t of lista.slice(0, 30)) {
-        const titulo = str(t.titulo)
+        // 👥 Equipo: "@Doe título ¦ desc: … ¦ link: … ¦ inicio: …" or the asignar_a fields.
+        const asig = parsearAsignacion(str(t.titulo) ?? '')
+        const miembro = asig?.miembro ?? miembroDe(str(t.asignar_a))
+        const titulo = asig ? asig.titulo : str(t.titulo)
+        const descripcion = asig?.descripcion ?? str(t.descripcion) ?? null
+        const link = asig?.link ?? str(t.link) ?? null
+        const inicio = asig?.inicio ?? ymd(t.inicio) ?? null
         if (!titulo) {
           out.push('⚠️ una tarea sin título no se creó')
           continue
@@ -282,11 +293,23 @@ export const HERRAMIENTAS: Herramienta[] = [
           const proy = nombreProyecto ? elegirProyecto(nombreProyecto, proyectos.filter((x) => x.estado !== 'terminado')) : null
           if (nombreProyecto && !proy) out.push(`⚠️ no encontré el proyecto «${nombreProyecto}»: la tarea quedó suelta`)
           if (proy) extra.proyecto_id = proy.id
-          if (Object.keys(extra).length > 0) await db.from('tasks').update(extra).eq('id', g.id)
+          if (miembro) {
+            extra.estado = 'esperando'
+            extra.esperando_a = miembro.nombre
+          }
+          if (descripcion) extra.notes = descripcion.slice(0, 5000)
+          if (link) extra.link_url = link.slice(0, 1000)
+          if (inicio) extra.start_date = inicio
+          if (Object.keys(extra).length > 0) {
+            const { error: eu } = await db.from('tasks').update(extra).eq('id', g.id)
+            if (eu) throw new Error(`Supabase tasks: ${eu.message}`)
+          }
+          const aviso = miembro ? await avisarAsignacion(g.id) : ''
           // Connector rule: an hour means Calendar too (no hour → task only, never an event).
           const cal = fecha && hhmm(t.hora) ? await agregarACalendar(g.id).catch((err): ResultadoSync => ({ estado: 'error', aviso: `⚠️ sin evento en Calendar: ${mensajeError(err)}` })) : null
           out.push(`✅ [${g.id}] ${titulo}${e ? ` · ${e.name}` : ' · SIN EMPRESA'}${fecha ? ` · ${fecha}${hhmm(t.hora) ? ` ${hhmm(t.hora)}` : ''}` : ' · sin fecha'}${t.importante === true ? ' · ★' : ''}${proy ? ` · proyecto «${proy.nombre}»` : ''}${cal?.confirmacion ? ' · 📅 en Calendar' : ''}`)
           if (cal?.aviso) out.push(`   ${cal.aviso}`)
+          if (miembro) out.push(`   👥 para ${miembro.nombre}${inicio ? ` · inicio ${inicio}` : ''}${descripcion ? ' · con descripción' : ''}${link ? ' · con link' : ''} · ${aviso}`)
         } catch (err) {
           out.push(`⚠️ «${titulo}» no se creó: ${mensajeError(err)}`)
         }
@@ -707,6 +730,7 @@ const INSTRUCCIONES =
   'Los correos pendientes se ven con listar_correos y se limpian con resolver_correos (no toca Gmail); antes de limpiar una cuenta entera, di cuántos son y espera su OK. ' +
   'Si un día va a trabajar otra empresa en un bloque ("mañana el Bloque A es de PD"), usa cambiar_bloque_del_dia: cambia solo ese día, nunca la plantilla. ' +
   'La nota "por dónde iba" de cada empresa (la que ve dentro de sus bloques) se lee y escribe con nota_por_donde_iba. ' +
+  'Para darle una tarea a Doe o a Frey usa crear_tareas con asignar_a (y descripcion, link, inicio; fecha = entrega): le llega un correo y la ve en su página. ' +
   'No inventes tareas, pasos, fechas ni tiempos que ella no dijo: pregúntale. Después de cambiar algo, dile en una línea qué quedó.'
 
 interface Peticion {

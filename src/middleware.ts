@@ -23,6 +23,7 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith('/login') ||
     pathname === '/privacidad' ||
     pathname === '/terminos' ||
+    pathname.startsWith('/e/') ||
     pathname.startsWith('/api/auth') ||
     pathname.startsWith('/api/')
   ) {
