@@ -17,6 +17,8 @@ interface Item {
   icon: string
   /** Paths that keep this entry highlighted. */
   activo: (pathname: string) => boolean
+  /** A bright color so the entry never gets lost in the menu. */
+  brillo?: string
 }
 
 const PRINCIPAL: Item[] = [
@@ -27,7 +29,7 @@ const PRINCIPAL: Item[] = [
   { href: '/correo', label: 'Correos', icon: '📬', activo: (p) => p.startsWith('/correo') },
   { href: '/notas', label: 'Notas', icon: '📝', activo: (p) => p === '/notas' },
   { href: '/archivos', label: 'Archivos', icon: '🗂️', activo: (p) => p === '/archivos' },
-  { href: '/equipo', label: 'Equipo', icon: '👥', activo: (p) => p === '/equipo' },
+  { href: '/equipo', label: 'Equipo', icon: '👥', activo: (p) => p === '/equipo', brillo: '#FF4FA3' },
   { href: '/series', label: 'Series', icon: '🍿', activo: (p) => p === '/series' },
   { href: '/settings', label: 'Settings', icon: '⚙️', activo: (p) => p.startsWith('/settings') },
 ]
@@ -56,9 +58,13 @@ function Entrada({ item, pathname, onNavigate }: { item: Item; pathname: string;
       className={`flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] transition-colors ${
         active ? 'font-semibold' : 'hover:bg-white/5'
       }`}
-      style={active ? { backgroundColor: MENU.activo, color: MENU.textoActivo } : { color: MENU.texto }}
+      style={active ? { backgroundColor: MENU.activo, color: MENU.textoActivo } : { color: item.brillo ?? MENU.texto, fontWeight: item.brillo ? 600 : undefined }}
     >
-      <span className="w-5 text-center text-base leading-none">{item.icon}</span>
+      {item.brillo ? (
+        <span className="w-6 h-6 -ml-0.5 rounded-full flex items-center justify-center text-sm leading-none" style={{ backgroundColor: item.brillo, boxShadow: `0 0 10px ${item.brillo}` }}>{item.icon}</span>
+      ) : (
+        <span className="w-5 text-center text-base leading-none">{item.icon}</span>
+      )}
       <span>{item.label}</span>
     </Link>
   )
