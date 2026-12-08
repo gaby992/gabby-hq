@@ -20,6 +20,7 @@ export interface Miembro {
 export const MIEMBROS: Miembro[] = [
   { clave: 'doe', nombre: 'Doe', email: 'cucurrumaxu@gmail.com', alias: ['doe'] },
   { clave: 'frey', nombre: 'Frey', email: 'freymarcaldera@gmail.com', alias: ['frey', 'freymar'] },
+  { clave: 'kenny', nombre: 'Kenny', email: 'yenyyoaena@gmail.com', alias: ['kenny', 'keny'] },
 ]
 
 /** The account the "nueva tarea" mail goes out from (a connected Google account with Gmail). */

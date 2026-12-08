@@ -99,7 +99,7 @@ export async function construirModeloChelsea(hoy: string = cancunYmd()): Promise
   const vip = (await Promise.all(cuentas.filter(esCuentaDeChelsea).map((c) => correosVipRecientes({ cuenta: c })))).flat()
   const empresas = new Set(panorama.companies.filter(esEmpresaDeChelsea).map((c) => c.id))
   const tareas = panorama.tasks.filter((t) => t.company_id && empresas.has(t.company_id)).map((t) => ({ text: t.text, due_date: t.due_date }))
-  return modeloChelsea({ vip, tareas }, hoy, (d) => cancunYmd(d))
+  return modeloChelsea({ vip, tareas }, hoy, (d) => cancunYmd(d), { soloPorResponder: true })
 }
 
 /**

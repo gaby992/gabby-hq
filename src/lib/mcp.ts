@@ -240,7 +240,7 @@ export const HERRAMIENTAS: Herramienta[] = [
               importante: { type: 'boolean', description: 'true = con estrella ★ (lo primero del día).' },
               minutos: { type: 'number', description: 'Cuánto tarda, solo si ella lo dijo.' },
               proyecto: { type: 'string', description: 'Nombre de un proyecto existente, si es un paso de ese proyecto.' },
-              asignar_a: { type: 'string', description: 'Para darle la tarea a alguien del equipo: "Doe" o "Frey". Queda en su página, le llega un correo y en el tablero de Gabby queda en ⏳ Esperando. "fecha" es la entrega.' },
+              asignar_a: { type: 'string', description: 'Para darle la tarea a alguien del equipo: "Doe", "Frey" o "Kenny". Queda en su página, le llega un correo y en el tablero de Gabby queda en ⏳ Esperando. "fecha" es la entrega.' },
               descripcion: { type: 'string', description: 'Descripción de la tarea (el Loom, instrucciones…), tal como ella la dio.' },
               link: { type: 'string', description: 'Link principal de la tarea, si lo dio.' },
               inicio: { type: 'string', description: 'Fecha de inicio YYYY-MM-DD, si la dio.' },
@@ -732,7 +732,7 @@ const INSTRUCCIONES =
   'Los correos pendientes se ven con listar_correos y se limpian con resolver_correos (no toca Gmail); antes de limpiar una cuenta entera, di cuántos son y espera su OK. ' +
   'Si un día va a trabajar otra empresa en un bloque ("mañana el Bloque A es de PD"), usa cambiar_bloque_del_dia: cambia solo ese día, nunca la plantilla. ' +
   'La nota "por dónde iba" de cada empresa (la que ve dentro de sus bloques) se lee y escribe con nota_por_donde_iba. ' +
-  'Para darle una tarea a Doe o a Frey usa crear_tareas con asignar_a (y descripcion, link, inicio; fecha = entrega): le llega un correo y la ve en su página. ' +
+  'Para darle una tarea a Doe, Frey o Kenny usa crear_tareas con asignar_a (y descripcion, link, inicio; fecha = entrega): le llega un correo y la ve en su página. ' +
   'No inventes tareas, pasos, fechas ni tiempos que ella no dijo: pregúntale. Después de cambiar algo, dile en una línea qué quedó.'
 
 interface Peticion {

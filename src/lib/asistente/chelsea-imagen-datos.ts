@@ -149,6 +149,8 @@ export interface OpcionesResumen {
   /** The title of the tasks section when it is not "all her tasks" (Gabby's: today and overdue). */
   seccionTareas?: string
   subtitulo?: string
+  /** Only the mails that still wait for an answer (Needs reply / Waiting on Chelsea). */
+  soloPorResponder?: boolean
 }
 
 /** "13:00" → "1:00 pm" */
@@ -177,6 +179,7 @@ export function modeloChelsea(
     })
   const todas = porHilo
     .map((c) => ({ c, e: estadoVip(c, i) }))
+    .filter((x) => !opts.soloPorResponder || x.e.estado === 'pendiente' || (x.e.estado === 'esperando' && x.c.estado === 'para_chelsea'))
     .sort((a, b) => ORDEN[a.e.estado] - ORDEN[b.e.estado] || (b.c.recibido_en ?? '').localeCompare(a.c.recibido_en ?? ''))
   const vip: FilaVip[] = todas.slice(0, MAX_VIP).map(({ c, e }) => ({ ...(e.estado !== 'listo' && c.resumen?.trim() ? { detalle: recortar(c.resumen.trim(), 170) } : {}), quien: quien(c, i), asunto: (c.asunto ?? (es ? '(sin asunto)' : '(no subject)')).trim(), cuando: hace(c.recibido_en, hoy, ymdDe, i), ...e }))
   // Ajuste 18g: lo de HOY con hora sale primero dentro de su día y muestra la hora en vez de la fecha.
@@ -221,7 +224,7 @@ export function modeloChelsea(
         sinHechas: 'Nothing closed today yet.',
         seccionVip: 'VIP EMAILS',
         notaVip: vip.length === 0 ? '' : vipPendientes === 0 ? 'nothing to reply' : `${vipPendientes} ${vipPendientes === 1 ? 'needs' : 'need'} reply`,
-        sinVip: 'No VIP emails in the last 7 days.',
+        sinVip: opts.soloPorResponder ? 'No emails waiting for a reply.' : 'No VIP emails in the last 7 days.',
         vipDeMas: `+${todas.length - vip.length} more in GabbyHQ`,
         seccionTareas: opts.seccionTareas ?? `${nombre.toUpperCase()}'S TASKS`,
         notaTareas: orden.length === 0 ? '' : `${orden.length} open${tareasVencidas > 0 ? ` · ${tareasVencidas} overdue` : ''}`,
