@@ -259,7 +259,7 @@ export default function PantallaHoy({ modo }: { modo: ModoPantalla }) {
     let vencidas = 0
     let esperando = 0
     for (const t of tareasFiltradas) {
-      if (esDeSeries(t)) continue
+      if (esDeSeries(t) || /\(personal\)/i.test(t.esperando_a ?? '')) continue
       const h = horizonteDe(t, today, chelseaId)
       if (h === 'hoy') {
         if (t.due_date && t.due_date < today) vencidas += 1

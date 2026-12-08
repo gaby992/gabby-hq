@@ -130,7 +130,7 @@ export default function Tablero({ tasks, companies, correos, today, onChanged, o
   const columnas = useMemo(() => {
     const out: Record<Horizonte | 'atrasadas', Task[]> = { atrasadas: [], hoy: [], manana: [], semana: [], esperando: [], despues: [] }
     for (const t of tasks) {
-      if (esDeSeries(t)) continue
+      if (esDeSeries(t) || /\(personal\)/i.test(t.esperando_a ?? '')) continue
       const h = horizonteDe(t, today, chelseaId)
       out[h === 'hoy' && t.due_date && t.due_date < today ? 'atrasadas' : h].push(t)
     }

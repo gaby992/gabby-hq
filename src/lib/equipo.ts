@@ -31,6 +31,11 @@ function appUrl(): string {
 
 const plano = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
 
+/** A member's own personal task: only she sees it (not Gabby's board nor 👥 Equipo). */
+export function esPersonal(esperandoA: string | null | undefined): boolean {
+  return /\(personal\)/i.test(esperandoA ?? '')
+}
+
 export function miembroDe(nombre: string | null | undefined): Miembro | null {
   if (!nombre) return null
   const n = plano(nombre)
@@ -70,12 +75,14 @@ export interface TareaEquipo {
 const COLS = 'id, text, notes, link_url, start_date, due_date, done, completed_at, esperando_a, company:companies(name)'
 
 /** Open tasks of a member, plus the ones finished in the last `dias` days. */
-export async function tareasDe(m: Miembro, dias = 30): Promise<TareaEquipo[]> {
+export async function tareasDe(m: Miembro, dias = 30, conPersonales = true): Promise<TareaEquipo[]> {
   const db = createServerClient()
   const { data, error } = await db.from('tasks').select(COLS).eq('estado', 'esperando').order('due_date', { ascending: true, nullsFirst: false }).limit(500)
   if (error) throw new Error(`Supabase tasks: ${error.message}`)
   const desde = new Date(Date.now() - dias * 86_400_000).toISOString()
-  return ((data as unknown as TareaEquipo[]) ?? []).filter((t) => miembroDe(t.esperando_a)?.clave === m.clave && (!t.done || (t.completed_at ?? '') >= desde))
+  return ((data as unknown as TareaEquipo[]) ?? []).filter(
+    (t) => miembroDe(t.esperando_a)?.clave === m.clave && (conPersonales || !esPersonal(t.esperando_a)) && (!t.done || (t.completed_at ?? '') >= desde),
+  )
 }
 
 function esc(s: string): string {
@@ -120,7 +127,7 @@ export async function avisarAsignacion(taskId: string): Promise<string> {
  * "@Doe Título ¦ desc: … ¦ link: https://… ¦ inicio: 2026-12-08" — the
  * connector's short way to hand a task over through crear_tareas.
  */
-export function parsearAsignacion(titulo: string): { miembro: Miembro; titulo: string; descripcion: string | null; link: string | null; inicio: string | null } | null {
+export function parsearAsignacion(titulo: string): { miembro: Miembro; titulo: string; descripcion: string | null; link: string | null; inicio: string | null; fija: boolean } | null {
   const m = /^@(\S+)\s+([\s\S]+)$/.exec(titulo.trim())
   if (!m) return null
   const miembro = miembroDe(m[1])
@@ -129,7 +136,12 @@ export function parsearAsignacion(titulo: string): { miembro: Miembro; titulo: s
   let descripcion: string | null = null
   let link: string | null = null
   let inicio: string | null = null
+  let fija = false
   for (const p of partes.slice(1)) {
+    if (/^(fija|mensual)$/i.test(p)) {
+      fija = true
+      continue
+    }
     const kv = /^(desc|descripcion|descripción|link|inicio)\s*:\s*([\s\S]*)$/i.exec(p)
     if (!kv) continue
     const k = plano(kv[1])
@@ -137,5 +149,31 @@ export function parsearAsignacion(titulo: string): { miembro: Miembro; titulo: s
     else if (k === 'link') link = kv[2].trim() || null
     else if (k === 'inicio' && /^\d{4}-\d{2}-\d{2}$/.test(kv[2].trim())) inicio = kv[2].trim()
   }
-  return { miembro, titulo: partes[0], descripcion, link, inicio }
+  return { miembro, titulo: partes[0], descripcion, link, inicio, fija }
+}
+
+/**
+ * 8:00 am (with Gabby's alarm): each member gets one mail with the tasks that
+ * START or are DUE today — this is how the monthly fixed tasks reach them on
+ * their day without a mail the day they were scheduled.
+ */
+export async function avisarDiaEquipo(hoy: string): Promise<string[]> {
+  const out: string[] = []
+  for (const m of MIEMBROS) {
+    try {
+      const del = (await tareasDe(m, 0)).filter((t) => !t.done && (t.start_date === hoy || t.due_date === hoy))
+      if (del.length === 0) continue
+      const filas = del
+        .map((t) => `<li style="margin:6px 0"><b>${esc(t.text)}</b>${t.due_date === hoy ? ' — <span style="color:#c0392b">se entrega hoy</span>' : ' — empieza hoy'}${t.due_date && t.due_date !== hoy ? ` (entrega ${esc(formatVenceEs(t.due_date))})` : ''}</li>`)
+        .join('')
+      const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#222;max-width:560px">
+<p>Buenos días ${esc(m.nombre)} ☀️</p><p>Esto te toca hoy:</p><ul style="padding-left:18px">${filas}</ul>
+<p><a href="${linkDe(m)}" style="display:inline-block;background:#7F77DD;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Ver mis tareas</a></p></div>`
+      await enviarCorreo(REMITENTE, m.email, `Hoy te toca: ${del.length === 1 ? del[0].text : `${del.length} tareas`}`, html)
+      out.push(`${m.nombre}: ${del.length}`)
+    } catch (err) {
+      out.push(`${m.nombre}: error ${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
+  return out
 }

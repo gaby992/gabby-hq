@@ -12,7 +12,7 @@ export async function GET() {
   if (!(await isValidSession())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   try {
     const miembros = await Promise.all(
-      MIEMBROS.map(async (m) => ({ nombre: m.nombre, email: m.email, link: linkDe(m), tareas: await tareasDe(m, 14) })),
+      MIEMBROS.map(async (m) => ({ nombre: m.nombre, email: m.email, link: linkDe(m), tareas: await tareasDe(m, 14, false) })),
     )
     return NextResponse.json({ miembros })
   } catch (err) {

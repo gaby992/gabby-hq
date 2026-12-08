@@ -16,6 +16,7 @@ export interface TareaVista {
   done: boolean
   completed_at: string | null
   company: { name: string } | null
+  esperando_a?: string | null
 }
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
@@ -59,6 +60,7 @@ export function TarjetaTarea({ t, hoy, onTerminar, onReabrir, ocupado }: {
         <div className="min-w-0 flex-1">
           <h3 className={`text-[15px] font-semibold leading-snug break-words ${t.done ? 'line-through text-[#888888]' : 'text-[#e8e8e8]'}`}>{t.text}</h3>
           <p className="mt-1 text-xs text-[#9a9a9a]">
+            {/\(personal\)/i.test(t.esperando_a ?? '') && <span className="mr-2 px-1.5 py-0.5 rounded bg-[#2d1f00] text-amber-400">🔒 Personal</span>}
             {t.company?.name && <span className="mr-2 px-1.5 py-0.5 rounded bg-[#2a2a2a] text-[#cfcfcf]">{t.company.name}</span>}
             {t.start_date && <>Inicio {fechaCorta(t.start_date)} · </>}
             {t.due_date ? <span className={vencida ? 'text-red-400 font-medium' : ''}>Entrega {fechaCorta(t.due_date)}{vencida ? ' · vencida' : ''}</span> : 'Sin fecha de entrega'}

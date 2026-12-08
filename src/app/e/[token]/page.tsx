@@ -13,6 +13,26 @@ export default function PaginaEquipo({ params }: { params: { token: string } }) 
   const [error, setError] = useState('')
   const [vista, setVista] = useState<'tareas' | 'calendario'>('tareas')
   const [ocupado, setOcupado] = useState<string | null>(null)
+  const [form, setForm] = useState(false)
+  const [nueva, setNueva] = useState({ titulo: '', descripcion: '', link: '', inicio: '', entrega: '', tipo: 'trabajo' })
+  const [guardando, setGuardando] = useState(false)
+
+  async function crear(e: React.FormEvent) {
+    e.preventDefault()
+    if (!nueva.titulo.trim()) return
+    setGuardando(true)
+    try {
+      const res = await fetch(`/api/equipo/${params.token}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion: 'crear', ...nueva }) })
+      if (!res.ok) throw new Error((await res.json()).error ?? 'No se pudo guardar')
+      setNueva({ titulo: '', descripcion: '', link: '', inicio: '', entrega: '', tipo: 'trabajo' })
+      setForm(false)
+      await cargar()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setGuardando(false)
+    }
+  }
 
   const cargar = useCallback(async () => {
     try {
@@ -65,6 +85,34 @@ export default function PaginaEquipo({ params }: { params: { token: string } }) 
 
       {tareas && vista === 'tareas' && (
         <div className="space-y-6">
+          {!form ? (
+            <button onClick={() => setForm(true)} className="px-3 py-2 rounded-lg bg-[#1f1d33] text-[#b5b0ef] text-sm font-medium hover:bg-[#2a2650]">
+              + Agregar una tarea mía
+            </button>
+          ) : (
+            <form onSubmit={crear} className="rounded-xl border border-[#2a2a2a] bg-[#161616] p-4 space-y-3">
+              <input autoFocus value={nueva.titulo} onChange={(e) => setNueva({ ...nueva, titulo: e.target.value })} placeholder="Título de la tarea" className="w-full bg-[#0f0f0f] border border-[#2a2a2a] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#7F77DD]" />
+              <textarea value={nueva.descripcion} onChange={(e) => setNueva({ ...nueva, descripcion: e.target.value })} placeholder="Descripción (opcional)" rows={3} className="w-full bg-[#0f0f0f] border border-[#2a2a2a] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#7F77DD] resize-y" />
+              <input value={nueva.link} onChange={(e) => setNueva({ ...nueva, link: e.target.value })} placeholder="Link (opcional)" className="w-full bg-[#0f0f0f] border border-[#2a2a2a] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#7F77DD]" />
+              <div className="grid grid-cols-2 gap-3">
+                <label className="text-xs text-[#9a9a9a] space-y-1">Inicio
+                  <input type="date" value={nueva.inicio} onChange={(e) => setNueva({ ...nueva, inicio: e.target.value })} className="w-full bg-[#0f0f0f] border border-[#2a2a2a] rounded-lg px-3 py-2 text-sm text-[#e8e8e8] [color-scheme:dark]" />
+                </label>
+                <label className="text-xs text-[#9a9a9a] space-y-1">Entrega
+                  <input type="date" value={nueva.entrega} onChange={(e) => setNueva({ ...nueva, entrega: e.target.value })} className="w-full bg-[#0f0f0f] border border-[#2a2a2a] rounded-lg px-3 py-2 text-sm text-[#e8e8e8] [color-scheme:dark]" />
+                </label>
+              </div>
+              <div className="flex flex-wrap gap-2 text-sm">
+                {([['trabajo', '💼 De trabajo (Gabby la ve)'], ['personal', '🔒 Personal (solo yo)']] as const).map(([v, l]) => (
+                  <button type="button" key={v} onClick={() => setNueva({ ...nueva, tipo: v })} className={`px-3 py-1.5 rounded-lg ${nueva.tipo === v ? 'bg-[#7F77DD] text-white' : 'bg-[#1c1c1c] border border-[#2a2a2a] text-[#cfcfcf]'}`}>{l}</button>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <button type="submit" disabled={guardando || !nueva.titulo.trim()} className="px-4 py-2 rounded-lg bg-[#7F77DD] text-white text-sm disabled:opacity-50">{guardando ? 'Guardando…' : 'Guardar'}</button>
+                <button type="button" onClick={() => setForm(false)} className="px-3 py-2 text-sm text-[#9a9a9a]">Cancelar</button>
+              </div>
+            </form>
+          )}
           <section className="space-y-3">
             {pendientes.length === 0 && <p className="text-sm text-[#9a9a9a]">No tienes tareas pendientes ✨</p>}
             {pendientes.map((t) => <TarjetaTarea key={t.id} t={t} hoy={hoy} onTerminar={(id) => accion(id, 'terminar')} ocupado={ocupado === t.id} />)}

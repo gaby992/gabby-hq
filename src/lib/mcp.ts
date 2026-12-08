@@ -244,6 +244,7 @@ export const HERRAMIENTAS: Herramienta[] = [
               descripcion: { type: 'string', description: 'Descripción de la tarea (el Loom, instrucciones…), tal como ella la dio.' },
               link: { type: 'string', description: 'Link principal de la tarea, si lo dio.' },
               inicio: { type: 'string', description: 'Fecha de inicio YYYY-MM-DD, si la dio.' },
+              fija: { type: 'boolean', description: 'true para las tareas fijas/mensuales del equipo programadas a futuro: no manda correo al crearla; le llega el correo de las 8 am el día que empieza o se entrega.' },
             },
             required: ['titulo'],
             additionalProperties: false,
@@ -268,6 +269,7 @@ export const HERRAMIENTAS: Herramienta[] = [
         const descripcion = asig?.descripcion ?? str(t.descripcion) ?? null
         const link = asig?.link ?? str(t.link) ?? null
         const inicio = asig?.inicio ?? ymd(t.inicio) ?? null
+        const fija = asig?.fija === true || t.fija === true
         if (!titulo) {
           out.push('⚠️ una tarea sin título no se creó')
           continue
@@ -304,7 +306,7 @@ export const HERRAMIENTAS: Herramienta[] = [
             const { error: eu } = await db.from('tasks').update(extra).eq('id', g.id)
             if (eu) throw new Error(`Supabase tasks: ${eu.message}`)
           }
-          const aviso = miembro ? await avisarAsignacion(g.id) : ''
+          const aviso = miembro ? (fija ? '📌 fija: le llega el correo de las 8 am el día que le toca' : await avisarAsignacion(g.id)) : ''
           // Connector rule: an hour means Calendar too (no hour → task only, never an event).
           const cal = fecha && hhmm(t.hora) ? await agregarACalendar(g.id).catch((err): ResultadoSync => ({ estado: 'error', aviso: `⚠️ sin evento en Calendar: ${mensajeError(err)}` })) : null
           out.push(`✅ [${g.id}] ${titulo}${e ? ` · ${e.name}` : ' · SIN EMPRESA'}${fecha ? ` · ${fecha}${hhmm(t.hora) ? ` ${hhmm(t.hora)}` : ''}` : ' · sin fecha'}${t.importante === true ? ' · ★' : ''}${proy ? ` · proyecto «${proy.nombre}»` : ''}${cal?.confirmacion ? ' · 📅 en Calendar' : ''}`)
