@@ -315,7 +315,7 @@ export default function Tablero({ tasks, companies, correos, today, onChanged, o
             title="Completar"
             className="mt-0.5 flex-shrink-0 w-4 h-4 rounded border-2 border-[#2a2a2a] hover:border-[#1D9E75] disabled:opacity-40 transition-colors"
           />
-          <p className={`min-w-0 flex-1 truncate text-xs leading-5 ${edad === 'normal' ? 'text-[#e8e8e8]' : edad === 'gris' ? 'text-[#8a8a8a]' : 'text-red-300'}`}>
+          <p className={`min-w-0 flex-1 line-clamp-3 break-words text-[13px] leading-5 ${edad === 'normal' ? 'text-[#e8e8e8]' : edad === 'gris' ? 'text-[#8a8a8a]' : 'text-red-300'}`}>
             {t.text}
           </p>
           <button
@@ -387,8 +387,8 @@ export default function Tablero({ tasks, companies, correos, today, onChanged, o
         <div className="flex items-start gap-2">
           <span className="flex-shrink-0 text-xs leading-5" title={u}>{CORREO_URGENCIA_EMOJI[u]}</span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs leading-5 text-[#e8e8e8]">{quien(c)}</p>
-            <p className="truncate text-[11px] leading-4 text-[#888888]">{c.asunto ?? '(sin asunto)'}</p>
+            <p className="line-clamp-2 break-words text-[13px] leading-5 text-[#e8e8e8]">{quien(c)}</p>
+            <p className="line-clamp-2 break-words text-xs leading-4 text-[#888888]">{c.asunto ?? '(sin asunto)'}</p>
           </div>
           <button
             onClick={(e) => { e.stopPropagation(); setMenu(menuAbierto ? null : `c:${c.id}`) }}
@@ -437,7 +437,7 @@ export default function Tablero({ tasks, companies, correos, today, onChanged, o
         onDragOver={(e) => onDragOver(e, col)}
         onDragLeave={() => { if (sobre === col) setSobre(null) }}
         onDrop={(e) => onDrop(e, col)}
-        className={`snap-start flex-shrink-0 w-[82vw] sm:w-[320px] md:w-auto flex flex-col rounded-lg border bg-[#161616] transition-all scroll-mt-20 ${estilo.borde} ${
+        className={`snap-start flex-shrink-0 w-[82vw] sm:w-[320px] xl:w-[340px] flex flex-col rounded-lg border bg-[#161616] transition-all scroll-mt-20 ${estilo.borde} ${
           (sobre === col && esDestino) || resaltada === col ? 'bg-[#1e1e1e] ring-2 ring-[#7F77DD]/60' : ''
         }`}
       >
@@ -521,8 +521,8 @@ export default function Tablero({ tasks, companies, correos, today, onChanged, o
       {(mensaje || error) && (
         <p className={`text-xs ${error ? 'text-red-400' : 'text-emerald-400'}`}>{error ?? mensaje}</p>
       )}
-      {/* Phone: horizontal carousel with snap, 🔴 first. md+: a grid (3–4 per row, 7 on wide screens). */}
-      <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 md:mx-0 md:px-0 md:grid md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-7 md:overflow-visible">
+      {/* Every screen: one row of wide columns that scrolls sideways, so titles stay readable. */}
+      <div className="flex gap-3 overflow-x-auto snap-x pb-3 -mx-4 px-4 md:mx-0 md:px-0">
         {COLUMNAS.map(renderColumna)}
       </div>
     </div>
