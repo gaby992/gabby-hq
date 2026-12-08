@@ -14,7 +14,7 @@ import ChatPanel from '@/components/ChatPanel'
 import { daysSince, relativeDaysEs, todayYmd } from '@/lib/dates'
 import { edadNota } from '@/lib/notas'
 import { findChelseaCompany } from '@/lib/chelsea'
-import { columnaCorreo, estaEsperando, horizonteDe } from '@/lib/horizonte'
+import { columnaCorreo, esDeSeries, estaEsperando, horizonteDe } from '@/lib/horizonte'
 
 const MAX_TASKS_PER_BLOCK = 5
 
@@ -259,10 +259,11 @@ export default function PantallaHoy({ modo }: { modo: ModoPantalla }) {
     let vencidas = 0
     let esperando = 0
     for (const t of tareasFiltradas) {
+      if (esDeSeries(t)) continue
       const h = horizonteDe(t, today, chelseaId)
       if (h === 'hoy') {
-        hoy += 1
         if (t.due_date && t.due_date < today) vencidas += 1
+        else hoy += 1
       } else if (h === 'esperando') esperando += 1
     }
     let correos = 0
@@ -273,7 +274,7 @@ export default function PantallaHoy({ modo }: { modo: ModoPantalla }) {
     }
     return [
       { col: 'hoy' as Columna, emoji: '🔥', label: 'Hoy sí o sí', n: hoy, color: 'text-red-400' },
-      { col: 'hoy' as Columna, emoji: '🔺', label: 'Vencidas', n: vencidas, color: vencidas > 0 ? 'text-red-400' : 'text-[#888888]' },
+      { col: 'atrasadas' as Columna, emoji: '🔴', label: 'Atrasadas', n: vencidas, color: vencidas > 0 ? 'text-red-400' : 'text-[#888888]' },
       { col: 'esperando' as Columna, emoji: '⏳', label: 'Esperando', n: esperando, color: 'text-[#7F77DD]' },
       { col: 'correos' as Columna, emoji: '📧', label: 'Correos', n: correos, color: 'text-[#1D9E75]' },
     ]

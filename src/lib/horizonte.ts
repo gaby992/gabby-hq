@@ -143,3 +143,11 @@ export function columnaCorreo(c: { estado: string; urgencia: string | null; tipo
   if (c.urgencia === 'alta' || c.tipo === 'necesita_respuesta' || c.tipo === 'pedido_de_tarea') return 'correos'
   return null
 }
+
+/** Series episodes ("Serie: …") and the watch list ("Para ver: …") live in 🍿 Series, not on the work board. */
+export function esDeSeries(t: { text: string }): boolean {
+  return /^(serie|para ver):/i.test(t.text.trim())
+}
+
+/** Company order on the board: her own words, then anything else, then "sin empresa". */
+export const ORDEN_EMPRESAS = ['im', 'pd', 'datavia', 'chelsea', 'personal']

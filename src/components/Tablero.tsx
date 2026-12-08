@@ -11,6 +11,8 @@ import {
   columnaCorreo,
   compararEnColumna,
   edadTarjeta,
+  esDeSeries,
+  ORDEN_EMPRESAS,
   fechaSemana,
   horizonteDe,
   type Horizonte,
@@ -23,8 +25,11 @@ import CompanyBadge from './CompanyBadge'
 /** Cards shown per column before "ver N más". */
 const MAX_VISIBLES = 8
 
-export type Columna = Horizonte | 'correos'
-const COLUMNAS: Columna[] = [...HORIZONTES, 'correos']
+/** 'atrasadas' is board-only: overdue tasks split out of 🔥 for the morning review. Not a drop target. */
+export type Columna = 'atrasadas' | Horizonte | 'correos'
+const COLUMNAS: Columna[] = ['atrasadas', ...HORIZONTES, 'correos']
+const EMOJI_COL: Record<Columna, string> = { atrasadas: '🔴', ...HORIZONTE_EMOJI }
+const LABEL_COL: Record<Columna, string> = { atrasadas: 'Atrasadas', ...HORIZONTE_LABELS }
 
 /** DOM id of a column, so the KPI strip can scroll to it. */
 export function idColumna(col: Columna): string {
@@ -39,6 +44,7 @@ const ICONO_ACCION: Record<CorreoAccion, string> = { chelsea: '📨', yo: '🙋'
 const ACCIONES_CORREO: CorreoAccion[] = ['chelsea', 'yo', 'tarea', 'archivar']
 
 const ESTILO: Record<Columna, { borde: string; titulo: string; cuenta: string }> = {
+  atrasadas: { borde: 'border-red-700/70', titulo: 'text-red-500', cuenta: 'bg-red-900/60 text-red-300' },
   hoy: { borde: 'border-red-900/60', titulo: 'text-red-400', cuenta: 'bg-red-950/60 text-red-400' },
   manana: { borde: 'border-amber-900/50', titulo: 'text-amber-400', cuenta: 'bg-amber-950/50 text-amber-400' },
   semana: { borde: 'border-[#378ADD]/40', titulo: 'text-[#378ADD]', cuenta: 'bg-[#378ADD]/15 text-[#378ADD]' },
@@ -111,6 +117,8 @@ export default function Tablero({ tasks, companies, correos, today, onChanged, o
   const [empresaDe, setEmpresaDe] = useState<string | null>(null)
   const [ocupadas, setOcupadas] = useState<Set<string>>(new Set())
   const [abiertas, setAbiertas] = useState<Set<Columna>>(new Set())
+  // Company groups closed by her, as "columna:empresa".
+  const [cerrados, setCerrados] = useState<Set<string>>(new Set())
   const [menu, setMenu] = useState<string | null>(null)
   const [mensaje, setMensaje] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -120,11 +128,31 @@ export default function Tablero({ tasks, companies, correos, today, onChanged, o
   const chelseaId = findChelseaCompany(companies)?.id ?? null
 
   const columnas = useMemo(() => {
-    const out: Record<Horizonte, Task[]> = { hoy: [], manana: [], semana: [], esperando: [], despues: [] }
-    for (const t of tasks) out[horizonteDe(t, today, chelseaId)].push(t)
-    for (const h of HORIZONTES) out[h].sort((a, b) => compararEnColumna(a, b, today))
+    const out: Record<Horizonte | 'atrasadas', Task[]> = { atrasadas: [], hoy: [], manana: [], semana: [], esperando: [], despues: [] }
+    for (const t of tasks) {
+      if (esDeSeries(t)) continue
+      const h = horizonteDe(t, today, chelseaId)
+      out[h === 'hoy' && t.due_date && t.due_date < today ? 'atrasadas' : h].push(t)
+    }
+    for (const k of Object.keys(out) as (Horizonte | 'atrasadas')[]) out[k].sort((a, b) => compararEnColumna(a, b, today))
     return out
   }, [tasks, today, chelseaId])
+
+  /** Tasks of a column in company groups, in her order (IM · PD · DATAVIA · Chelsea · Personal · others · sin empresa). */
+  function porEmpresa(lista: Task[]): { key: string; company: Company | null; tareas: Task[] }[] {
+    const grupos = new Map<string, { key: string; company: Company | null; tareas: Task[] }>()
+    for (const t of lista) {
+      const key = t.company_id ?? 'sin'
+      if (!grupos.has(key)) grupos.set(key, { key, company: companies.find((c) => c.id === t.company_id) ?? null, tareas: [] })
+      grupos.get(key)!.tareas.push(t)
+    }
+    const rango = (g: { company: Company | null }) => {
+      if (!g.company) return 999
+      const i = ORDEN_EMPRESAS.indexOf(g.company.name.trim().toLowerCase())
+      return i === -1 ? 100 : i
+    }
+    return Array.from(grupos.values()).sort((a, b) => rango(a) - rango(b))
+  }
 
   const correosPorColumna = useMemo(() => {
     const out: { correos: CorreoLite[]; esperando: CorreoLite[] } = { correos: [], esperando: [] }
@@ -217,7 +245,7 @@ export default function Tablero({ tasks, companies, correos, today, onChanged, o
   }
 
   function onDragOver(e: DragEvent, col: Columna) {
-    if (col === 'correos') return // nothing lands on the mail column
+    if (col === 'correos' || col === 'atrasadas') return // nothing lands on the mail column or on Atrasadas
     e.preventDefault()
     e.dataTransfer.dropEffect = 'move'
     if (sobre !== col) setSobre(col)
@@ -226,7 +254,7 @@ export default function Tablero({ tasks, companies, correos, today, onChanged, o
   function onDrop(e: DragEvent, col: Columna) {
     e.preventDefault()
     setSobre(null)
-    if (col === 'correos') return
+    if (col === 'correos' || col === 'atrasadas') return
     const a = leerArrastre(e)
     if (!a) return
     void mover(a, col)
@@ -263,11 +291,11 @@ export default function Tablero({ tasks, companies, correos, today, onChanged, o
     )
   }
 
-  function renderTarea(t: Task, col: Horizonte) {
+  function renderTarea(t: Task, col: Horizonte | 'atrasadas') {
     const busy = ocupadas.has(t.id)
     const dias = daysSince(t.created_at)
     const edad = edadTarjeta(dias)
-    const vencida = col === 'hoy' && t.due_date && t.due_date < today
+    const vencida = (col === 'hoy' || col === 'atrasadas') && t.due_date && t.due_date < today
     const menuAbierto = menu === `t:${t.id}`
     return (
       <div
@@ -396,13 +424,12 @@ export default function Tablero({ tasks, companies, correos, today, onChanged, o
     const mails: CorreoLite[] = col === 'correos' ? correosPorColumna.correos : col === 'esperando' ? correosPorColumna.esperando : []
     const total = tareas.length + mails.length
     const abierta = abiertas.has(col)
-    // Tasks first, then the mail cards; the cut counts both.
-    const visiblesTareas = abierta ? tareas : tareas.slice(0, MAX_VISIBLES)
-    const cupoMails = abierta ? mails.length : Math.max(0, MAX_VISIBLES - visiblesTareas.length)
-    const visiblesMails = mails.slice(0, cupoMails)
-    const ocultas = total - visiblesTareas.length - visiblesMails.length
+    // Tasks all show, grouped by company (each group folds); the cut is for mail cards only.
+    const visiblesMails = abierta ? mails : mails.slice(0, MAX_VISIBLES)
+    const ocultas = mails.length - visiblesMails.length
+    const grupos = porEmpresa(tareas)
     const estilo = ESTILO[col]
-    const esDestino = col !== 'correos'
+    const esDestino = col !== 'correos' && col !== 'atrasadas'
     return (
       <section
         key={col}
@@ -416,9 +443,10 @@ export default function Tablero({ tasks, companies, correos, today, onChanged, o
       >
         <header className="flex items-center gap-2 px-3 py-2.5 border-b border-[#2a2a2a]">
           <h2 className={`text-sm font-semibold ${estilo.titulo}`}>
-            {HORIZONTE_EMOJI[col]} {HORIZONTE_LABELS[col]}
+            {EMOJI_COL[col]} {LABEL_COL[col]}
           </h2>
           <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${estilo.cuenta}`}>{total}</span>
+          {col === 'atrasadas' && total > 0 && <span className="ml-auto text-[10px] text-[#666666]">arrástralas a su día</span>}
           {col === 'semana' && <span className="ml-auto text-[10px] text-[#555555]" title="Una tarea soltada aquí cae en este día">→ {formatShortEs(fechaSemana(today))}</span>}
         </header>
 
@@ -452,14 +480,33 @@ export default function Tablero({ tasks, companies, correos, today, onChanged, o
           {total === 0 && (
             <p className="text-xs text-[#444444] px-1 py-2">{esDestino ? '— suelta aquí' : '— nada pendiente ✨'}</p>
           )}
-          {visiblesTareas.map((t) => renderTarea(t, col as Horizonte))}
+          {grupos.map((g) => {
+            const clave = `${col}:${g.key}`
+            const cerrado = cerrados.has(clave)
+            return (
+              <div key={clave} className="space-y-1.5">
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setCerrados((prev) => { const n = new Set(prev); if (n.has(clave)) n.delete(clave); else n.add(clave); return n })
+                  }}
+                  className="w-full flex items-center gap-1.5 px-1 pt-1 text-[11px] font-semibold text-[#aaaaaa] hover:text-[#e8e8e8]"
+                >
+                  <span className="text-[#555555] w-3">{cerrado ? '▸' : '▾'}</span>
+                  {g.company ? <CompanyBadge company={g.company} size="xs" /> : <span>Sin empresa</span>}
+                  <span className="text-[10px] text-[#666666] font-normal">{g.tareas.length}</span>
+                </button>
+                {!cerrado && g.tareas.map((t) => renderTarea(t, col as Horizonte | 'atrasadas'))}
+              </div>
+            )
+          })}
           {visiblesMails.map((c) => renderCorreo(c, col as 'correos' | 'esperando'))}
           {ocultas > 0 && (
             <button onClick={() => setAbiertas((prev) => new Set(prev).add(col))} className="w-full text-left px-1 py-1 text-xs text-[#7F77DD] hover:text-[#9b95e8] font-medium">
               ver {ocultas} más
             </button>
           )}
-          {abierta && total > MAX_VISIBLES && (
+          {abierta && mails.length > MAX_VISIBLES && (
             <button onClick={() => setAbiertas((prev) => { const n = new Set(prev); n.delete(col); return n })} className="w-full text-left px-1 py-1 text-xs text-[#555555] hover:text-[#888888]">
               ver menos
             </button>
@@ -474,8 +521,8 @@ export default function Tablero({ tasks, companies, correos, today, onChanged, o
       {(mensaje || error) && (
         <p className={`text-xs ${error ? 'text-red-400' : 'text-emerald-400'}`}>{error ?? mensaje}</p>
       )}
-      {/* Phone: horizontal carousel with snap, 🔥 first. md+: a grid (3 per row, 6 on wide screens). */}
-      <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 md:mx-0 md:px-0 md:grid md:grid-cols-3 2xl:grid-cols-6 md:overflow-visible">
+      {/* Phone: horizontal carousel with snap, 🔴 first. md+: a grid (3–4 per row, 7 on wide screens). */}
+      <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 md:mx-0 md:px-0 md:grid md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-7 md:overflow-visible">
         {COLUMNAS.map(renderColumna)}
       </div>
     </div>
