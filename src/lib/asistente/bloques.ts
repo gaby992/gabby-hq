@@ -250,6 +250,8 @@ export function tareasDelDia(tasks: TareaLite[], ymd: string, hoy: string): Tare
   return tasks.filter((t) => {
     if (t.done || !t.due_date) return false
     if (t.estado === 'esperando') return false
+    // Series episodes are only a Calendar alarm, never work in a block.
+    if (/^(serie|para ver):/i.test(t.text.trim())) return false
     return ymd === hoy ? t.due_date <= hoy : t.due_date === ymd
   })
 }

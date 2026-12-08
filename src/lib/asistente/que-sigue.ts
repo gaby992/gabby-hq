@@ -100,7 +100,7 @@ export async function calcularQueSigue(opts: QueSigueOpts = {}, now: Date = new 
   const domingo = addDays(today, (7 - dow) % 7 || 7)
   const db = createServerClient()
   const [tasksRes, companiesRes, notasRes] = await Promise.all([
-    db.from('tasks').select('id, text, priority, importante, due_date, due_time, company_id, estado, company:companies(name)').eq('done', false),
+    db.from('tasks').select('id, text, priority, importante, due_date, due_time, company_id, estado, company:companies(name)').eq('done', false).not('text', 'ilike', 'serie:%').not('text', 'ilike', 'para ver:%'),
     db.from('companies').select('*'),
     db.from('notas_empresa').select('*'),
   ])

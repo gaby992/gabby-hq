@@ -13,6 +13,7 @@ export default function SeriesPage() {
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState<string | null>(null)
   const [abiertas, setAbiertas] = useState<Set<string>>(new Set())
+  const [busca, setBusca] = useState('')
 
   const cargar = useCallback(async () => {
     try {
@@ -50,8 +51,13 @@ export default function SeriesPage() {
     })
   }
 
-  const viendo = (series ?? []).filter((s) => !s.terminada)
-  const terminadas = (series ?? []).filter((s) => s.terminada)
+  const plano = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+  const q = plano(busca)
+  const coincide = (nombre: string) => !q || plano(nombre).includes(q)
+  const viendo = (series ?? []).filter((s) => !s.terminada && coincide(s.nombre))
+  const terminadas = (series ?? []).filter((s) => s.terminada && coincide(s.nombre))
+  const filaVisible = enFila.filter((f) => coincide(f.nombre))
+  const sinResultados = !!q && series !== null && viendo.length + terminadas.length + filaVisible.length === 0
 
   return (
     <div className="space-y-5">
@@ -59,6 +65,27 @@ export default function SeriesPage() {
         <h1 className="text-2xl font-bold" style={{ color: CLARO.texto }}>🍿 Series</h1>
         <p className="text-sm" style={{ color: CLARO.textoSuave }}>Lo que estás viendo, por qué capítulo vas y cuándo sale el siguiente.</p>
       </header>
+
+      <div className="relative max-w-md">
+        <input
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          placeholder="🔍 Buscar una serie… ¿ya la vi?"
+          className="w-full rounded-lg px-3 py-2 text-sm focus:outline-none"
+          style={{ backgroundColor: CLARO.tarjeta, border: `1px solid ${CLARO.borde}`, color: CLARO.texto }}
+        />
+        {busca && (
+          <button onClick={() => setBusca('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-xs px-1" style={{ color: CLARO.textoApagado }} title="Borrar">✕</button>
+        )}
+      </div>
+      {q && !sinResultados && (
+        <p className="text-xs" style={{ color: CLARO.textoSuave }}>
+          {viendo.length > 0 && `▶ Viendo: ${viendo.map((x) => x.nombre).join(', ')}. `}
+          {terminadas.length > 0 && `✅ Ya la viste: ${terminadas.map((x) => x.nombre).join(', ')}. `}
+          {filaVisible.length > 0 && `🎬 En fila: ${filaVisible.map((x) => x.nombre).join(', ')}.`}
+        </p>
+      )}
+      {sinResultados && <p className="text-sm" style={{ color: CLARO.textoSuave }}>No la tengo: ni la estás viendo, ni la viste, ni está en fila.</p>}
 
       {error && <p className="text-sm text-red-400">{error}</p>}
       {series === null && !error && <p className="text-sm" style={{ color: CLARO.textoApagado }}>Cargando…</p>}
@@ -72,11 +99,11 @@ export default function SeriesPage() {
         ))}
       </div>
 
-      {enFila.length > 0 && (
+      {filaVisible.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-sm font-semibold" style={{ color: CLARO.textoSuave }}>🎬 En fila para ver</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            {enFila.map((f) => (
+            {filaVisible.map((f) => (
               <article key={f.id} className="rounded-xl p-4 space-y-2" style={{ backgroundColor: CLARO.tarjeta, border: `1px dashed ${CLARO.borde}` }}>
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="text-[15px] font-semibold leading-tight" style={{ color: CLARO.texto }}>{f.nombre}</h3>

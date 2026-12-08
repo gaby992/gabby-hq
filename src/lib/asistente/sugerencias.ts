@@ -88,7 +88,7 @@ export async function trasCompletar(chatId: number, cfg: AsistenteConfig, taskId
   const hecha = await tarea(taskId)
   if (!hecha) return null
   const db = createServerClient()
-  const { data: rows } = await db.from('tasks').select(COLS_SIN_NOTAS + ', company_id').eq('done', false)
+  const { data: rows } = await db.from('tasks').select(COLS_SIN_NOTAS + ', company_id').eq('done', false).not('text', 'ilike', 'serie:%').not('text', 'ilike', 'para ver:%')
   const abiertas = ((rows as unknown as (TaskRow & { company_id: string | null })[]) ?? []).filter((t) => t.estado !== 'esperando')
   const { data: hechaRow } = await db.from('tasks').select('company_id').eq('id', taskId).maybeSingle<{ company_id: string | null }>()
   const mismas = abiertas.filter((t) => t.company_id === (hechaRow?.company_id ?? null))
@@ -110,7 +110,7 @@ export async function trasPregunta(chatId: number, cfg: AsistenteConfig): Promis
   const today = cancunYmd()
   const db = createServerClient()
   const [{ data: rows }, { data: companies }, { data: notas }] = await Promise.all([
-    db.from('tasks').select(COLS_SIN_NOTAS + ', company_id').eq('done', false).lt('due_date', today).order('due_date', { ascending: true }),
+    db.from('tasks').select(COLS_SIN_NOTAS + ', company_id').eq('done', false).not('text', 'ilike', 'serie:%').not('text', 'ilike', 'para ver:%').lt('due_date', today).order('due_date', { ascending: true }),
     db.from('companies').select('*'),
     db.from('notas_empresa').select('*'),
   ])

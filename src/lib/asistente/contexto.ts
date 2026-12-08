@@ -103,7 +103,7 @@ export async function construirContexto(now: Date = new Date()): Promise<Context
   const db = createServerClient()
   const cols = 'id, text, priority, importante, due_date, due_time, company_id, completed_at, estado, esperando_a'
   const [openRes, doneRes, companiesRes, notasRes, correos] = await Promise.all([
-    db.from('tasks').select(cols).eq('done', false),
+    db.from('tasks').select(cols).eq('done', false).not('text', 'ilike', 'serie:%').not('text', 'ilike', 'para ver:%'),
     db.from('tasks').select(cols).eq('done', true).gte('completed_at', hace7).order('completed_at', { ascending: false }),
     db.from('companies').select('*'),
     db.from('notas_empresa').select('*'),

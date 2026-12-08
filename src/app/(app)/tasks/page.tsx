@@ -35,6 +35,8 @@ function TasksPageContent() {
       supabase
         .from('tasks')
         .select('*, company:companies(*), subtasks(*)')
+        .not('text', 'ilike', 'serie:%')
+        .not('text', 'ilike', 'para ver:%')
         .order('created_at', { ascending: false }),
       supabase.from('companies').select('*').order('name'),
       supabase.from('notas_empresa').select('*'),

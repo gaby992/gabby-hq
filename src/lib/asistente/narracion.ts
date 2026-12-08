@@ -80,7 +80,7 @@ export function panoramaDe(tasks: TareaN[], companies: Company[], notas: NotaEmp
 export async function cargarPanorama(today: string = cancunYmd(), opts: { sinChelsea?: boolean } = {}): Promise<Panorama> {
   const db = createServerClient()
   const [tasksRes, companiesRes, notasRes, correos, cuentas] = await Promise.all([
-    db.from('tasks').select('*, company:companies(name, color)').eq('done', false).order('created_at', { ascending: true }),
+    db.from('tasks').select('*, company:companies(name, color)').eq('done', false).not('text', 'ilike', 'serie:%').not('text', 'ilike', 'para ver:%').order('created_at', { ascending: true }),
     db.from('companies').select('*'),
     db.from('notas_empresa').select('*'),
     correosPendientes({ dias: 7 }),

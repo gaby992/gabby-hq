@@ -50,7 +50,7 @@ function pregunta(it: ItemOrganizar, n: number, total: number): string {
 export async function iniciarOrganizar(cfg: AsistenteConfig, today: string = cancunYmd()): Promise<{ draft: OrganizarDraft; texto: string } | null> {
   const db = createServerClient()
   const [{ data: rows, error }, { data: companies }] = await Promise.all([
-    db.from('tasks').select(COLS_SIN_NOTAS + ', company_id, created_at').eq('done', false),
+    db.from('tasks').select(COLS_SIN_NOTAS + ', company_id, created_at').eq('done', false).not('text', 'ilike', 'serie:%').not('text', 'ilike', 'para ver:%'),
     db.from('companies').select('*'),
   ])
   if (error) throw new Error(`Supabase tasks: ${error.message}`)

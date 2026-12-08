@@ -78,7 +78,7 @@ const errorMessage = mensajeError
 async function loadOpenTasks(): Promise<{ tasks: Task[]; companies: Company[]; notas: NotaEmpresa[] }> {
   const db = createServerClient()
   const [tasksRes, companiesRes, notasRes] = await Promise.all([
-    db.from('tasks').select('*').eq('done', false).order('created_at', { ascending: true }),
+    db.from('tasks').select('*').eq('done', false).not('text', 'ilike', 'serie:%').not('text', 'ilike', 'para ver:%').order('created_at', { ascending: true }),
     db.from('companies').select('*'),
     db.from('notas_empresa').select('*'),
   ])

@@ -67,7 +67,7 @@ function badgeDe(t: TareaConEmpresa): TarjetaImagen['badge'] {
 export async function datosTablero(today: string = cancunYmd()): Promise<TableroDatos> {
   const db = createServerClient()
   const [tasksRes, companiesRes, cuentas, correos] = await Promise.all([
-    db.from('tasks').select('*, company:companies(name, color)').eq('done', false),
+    db.from('tasks').select('*, company:companies(name, color)').eq('done', false).not('text', 'ilike', 'serie:%').not('text', 'ilike', 'para ver:%'),
     db.from('companies').select('*'),
     cargarCuentas().catch((err) => {
       console.error(`[tablero-imagen] cuentas: ${mensajeError(err)}`)
