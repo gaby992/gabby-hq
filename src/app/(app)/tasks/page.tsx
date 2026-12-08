@@ -1,4 +1,5 @@
 'use client'
+import { todaviaNo } from '@/lib/horizonte'
 
 import { Suspense, useEffect, useState, useCallback } from 'react'
 import { useSearchParams } from 'next/navigation'
@@ -41,7 +42,9 @@ function TasksPageContent() {
       supabase.from('companies').select('*').order('name'),
       supabase.from('notas_empresa').select('*'),
     ])
-    setTasks(tasksData ?? [])
+    // Reminders far ahead and tasks that have not started yet stay out of the list until their time.
+    const hoyCancun = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Cancun' }).format(new Date())
+    setTasks(((tasksData ?? []) as Task[]).filter((t) => t.done || !todaviaNo(t, hoyCancun)))
     setCompanies(companiesData ?? [])
     setNotas((notasData as NotaEmpresa[]) ?? [])
     setLoading(false)

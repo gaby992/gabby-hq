@@ -151,3 +151,16 @@ export function esDeSeries(t: { text: string }): boolean {
 
 /** Company order on the board: her own words, then anything else, then "sin empresa". */
 export const ORDEN_EMPRESAS = ['im', 'pd', 'datavia', 'chelsea', 'personal']
+
+/** A reminder (a task with an hour) shows up this many days before its date. */
+export const DIAS_AVISO_RECORDATORIO = 7
+
+/**
+ * Not yet: a task whose start date is still ahead, or a reminder with an hour
+ * more than a week away (monthly ACH charges and the like). It lives in the
+ * Calendar until then and stays out of the board and the lists.
+ */
+export function todaviaNo(t: { start_date?: string | null; due_date: string | null; due_time?: string | null }, today: string): boolean {
+  if (t.start_date && t.start_date > today) return true
+  return !!(t.due_time && t.due_date && t.due_date > addDays(today, DIAS_AVISO_RECORDATORIO))
+}

@@ -14,7 +14,7 @@ import ChatPanel from '@/components/ChatPanel'
 import { daysSince, relativeDaysEs, todayYmd } from '@/lib/dates'
 import { edadNota } from '@/lib/notas'
 import { findChelseaCompany } from '@/lib/chelsea'
-import { columnaCorreo, esDeSeries, estaEsperando, horizonteDe } from '@/lib/horizonte'
+import { columnaCorreo, esDeSeries, estaEsperando, horizonteDe, todaviaNo } from '@/lib/horizonte'
 
 const MAX_TASKS_PER_BLOCK = 5
 
@@ -259,7 +259,7 @@ export default function PantallaHoy({ modo }: { modo: ModoPantalla }) {
     let vencidas = 0
     let esperando = 0
     for (const t of tareasFiltradas) {
-      if (esDeSeries(t) || /\(personal\)/i.test(t.esperando_a ?? '')) continue
+      if (esDeSeries(t) || /\(personal\)/i.test(t.esperando_a ?? '') || todaviaNo(t, today)) continue
       const h = horizonteDe(t, today, chelseaId)
       if (h === 'hoy') {
         if (t.due_date && t.due_date < today) vencidas += 1
