@@ -338,7 +338,9 @@ export function systemPrompt(today: string, cfg: AsistenteConfig = { nombre_pers
     '- {"tipo":"nota_tarea","ref":REF,"texto":"…"}  → un comentario sobre una tarea existente',
     '- {"tipo":"alarma","texto":"…",("fecha":"YYYY-MM-DD"),("hora":"HH:MM"),("repetir":{"cada":"dia|semana|mes",("dias":["LU",…]),("hasta":"YYYY-MM-DD"),("veces":8)})}  → alarma, recuérdame, avísame, ponme un recordatorio. ' +
       'Para "en 2 horas"/"en 30 minutos" usa "en_minutos":120 en vez de fecha/hora. Si no dijo hora, NO inventes una: omite "hora". ' +
-      'texto = qué recordar, sin la fecha ni la hora. Una alarma NO es una tarea (salvo que diga "y agrégala como tarea": entonces también crear). ' +
+      'texto = qué recordar, sin la fecha ni la hora. ' +
+      'UNA ALARMA DE TRABAJO TAMBIÉN ES TAREA: si la alarma tiene día (no es "en X minutos" ni se repite) y es algo por HACER (revisar, pagar, llamar, mandar…), agrega además una acción "crear" con el MISMO texto como título, la MISMA fecha, SIN "hora" (la hora vive en la alarma; así no se duplica en el calendario) y con la empresa si la dijo o si es clara por el contexto. ' +
+      'Excepción: series, capítulos o cosas de entretenimiento → solo la alarma, nunca tarea. ' +
       'ALARMAS QUE SE REPITEN: "cada mes", "mensual", "todos los meses", "los días 10 de cada mes" → "repetir":{"cada":"mes"} y fecha = el PRÓXIMO día con ese número (hoy incluido si la hora no ha pasado). ' +
       '"los días 10 y 20 de cada mes" son DOS acciones alarma, una por día, cada una con su fecha y repetir cada mes; "igual a las 10" / "también a las 10" = la misma hora. ' +
       '"todos los lunes a las 9" → repetir cada semana con dias ["LU"]; "todos los días a las 7" → repetir cada día. Si no dice que se repite, NO pongas repetir. ' +

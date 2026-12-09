@@ -78,6 +78,8 @@ export default function SeriesPage() {
           <button onClick={() => setBusca('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-xs px-1" style={{ color: CLARO.textoApagado }} title="Borrar">✕</button>
         )}
       </div>
+      {series && series.length > 0 && <MiniCalendario series={series.filter((x) => !x.terminada)} />}
+
       {q && !sinResultados && (
         <p className="text-xs" style={{ color: CLARO.textoSuave }}>
           {viendo.length > 0 && `▶ Viendo: ${viendo.map((x) => x.nombre).join(', ')}. `}
@@ -209,5 +211,87 @@ function TarjetaSerie({ s, abierta, onAlternar, onMarcar, ocupado }: {
         </ul>
       )}
     </article>
+  )
+}
+
+// ── Mini calendario: a week strip under the search box — which series drops each day ──
+const DIAS_CORTOS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
+
+function hoyCancun(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Cancun', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+}
+function sumarDias(ymd: string, n: number): string {
+  const [y, m, d] = ymd.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10)
+}
+function diaDe(ymd: string): number {
+  const [y, m, d] = ymd.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay()
+}
+
+/** day → [{nombre, cap}] : the episodes already scheduled, plus the weekly ones after the last scheduled one. */
+function capsPorDia(series: Serie[], desde: string, hasta: string): Map<string, { nombre: string; cap: number | null }[]> {
+  const out = new Map<string, { nombre: string; cap: number | null }[]>()
+  const poner = (dia: string, nombre: string, cap: number | null) => {
+    if (dia < desde || dia > hasta) return
+    const lista = out.get(dia) ?? []
+    if (!lista.some((x) => x.nombre === nombre)) lista.push({ nombre, cap })
+    out.set(dia, lista)
+  }
+  for (const s of series) {
+    const conFecha = s.caps.filter((c) => !c.visto && c.fecha)
+    for (const c of conFecha) poner(c.fecha!, s.nombre, c.cap)
+    // Weekly projection from the last dated episode, until the last episode (if known).
+    const ultimo = s.caps.filter((c) => c.fecha).sort((a, b) => a.fecha!.localeCompare(b.fecha!)).pop()
+    if (!ultimo?.fecha) continue
+    let dia = sumarDias(ultimo.fecha, 7)
+    let cap = ultimo.cap
+    while (dia <= hasta) {
+      if (cap !== null) cap += 1
+      if (s.total !== null && cap !== null && cap > s.total) break
+      poner(dia, s.nombre, cap)
+      dia = sumarDias(dia, 7)
+    }
+  }
+  return out
+}
+
+function MiniCalendario({ series }: { series: Serie[] }) {
+  const hoy = hoyCancun()
+  const [semana, setSemana] = useState(0)
+  const desde = sumarDias(hoy, semana * 7)
+  const dias = Array.from({ length: 7 }, (_, i) => sumarDias(desde, i))
+  const porDia = capsPorDia(series, dias[0], dias[6])
+  return (
+    <section className="rounded-xl p-3 space-y-2" style={{ backgroundColor: CLARO.tarjeta, border: `1px solid ${CLARO.borde}` }}>
+      <div className="flex items-center gap-2">
+        <h2 className="text-sm font-semibold" style={{ color: CLARO.texto }}>📅 Qué sale cada día</h2>
+        <div className="ml-auto flex items-center gap-1">
+          <button onClick={() => setSemana((n) => n - 1)} className="text-xs px-2 py-0.5 rounded" style={{ color: CLARO.textoSuave, border: `1px solid ${CLARO.borde}` }}>←</button>
+          {semana !== 0 && <button onClick={() => setSemana(0)} className="text-xs px-2 py-0.5 rounded" style={{ color: CLARO.textoSuave, border: `1px solid ${CLARO.borde}` }}>hoy</button>}
+          <button onClick={() => setSemana((n) => n + 1)} className="text-xs px-2 py-0.5 rounded" style={{ color: CLARO.textoSuave, border: `1px solid ${CLARO.borde}` }}>→</button>
+        </div>
+      </div>
+      <div className="grid grid-cols-7 gap-1.5 overflow-x-auto">
+        {dias.map((d) => {
+          const lista = porDia.get(d) ?? []
+          const esHoy = d === hoy
+          return (
+            <div key={d} className="rounded-lg p-1.5 min-h-[72px] min-w-[84px]" style={{ backgroundColor: esHoy ? CLARO.acentoSuave : 'transparent', border: `1px solid ${esHoy ? CLARO.acento : CLARO.borde}` }}>
+              <div className="text-[11px] font-semibold mb-1" style={{ color: esHoy ? CLARO.acento : CLARO.textoSuave }}>
+                {DIAS_CORTOS[diaDe(d)]} {Number(d.slice(8))}
+              </div>
+              <div className="space-y-0.5">
+                {lista.map((x) => (
+                  <div key={x.nombre} className="text-[11px] leading-tight" style={{ color: CLARO.texto }} title={x.nombre}>
+                    {x.nombre}{x.cap !== null ? <span style={{ color: CLARO.textoApagado }}> · {x.cap}</span> : null}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </section>
   )
 }

@@ -405,7 +405,7 @@ export default function PantallaHoy({ modo }: { modo: ModoPantalla }) {
       {vista === 'calendario' && datos && (
         <div className="relative md:left-1/2 md:-translate-x-1/2 md:w-[min(100vw_-_14rem_-_3rem,1500px)]">
           <Calendario
-            tasks={tareasFiltradas}
+            tasks={tareasFiltradas.filter((t) => !esDeSeries(t))}
             companies={companies}
             pagos={(datos.pagos ?? []).filter((p) => filtro === 'all' || p.company_id === filtro)}
             today={today}
