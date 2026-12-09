@@ -12,7 +12,7 @@ import { GoogleError, accessToken, conexionActiva } from './oauth'
 export const DURACION_MIN = 30
 export const AVISO_MIN = 15
 /** Ajuste 18g: una tarea con hora avisa en el teléfono una hora antes y otra vez 15 minutos antes. */
-export const AVISOS_TAREA_MIN = [60, AVISO_MIN]
+export const AVISOS_TAREA_MIN = [60, 10]
 /** Payments are a 30-minute slot at this hour so the "same day" reminder can be at 9 am. */
 export const PAGO_HORA = '09:00'
 
