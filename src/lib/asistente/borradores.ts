@@ -46,6 +46,8 @@ export type BorradorParsed =
 export const BORRADOR_TTL_MS = 10 * 60 * 1000
 /** "organízame" takes longer than a button tap. */
 export const ORGANIZAR_TTL_MS = 30 * 60 * 1000
+/** 🎙️ A meeting's promises wait for her OK longer: she may tap hours after the call. */
+export const REUNION_TTL_MS = 12 * 60 * 60 * 1000
 
 export interface Borrador {
   id: string
@@ -85,7 +87,7 @@ export async function borradorVigente(chatId: number): Promise<Borrador | null> 
     .maybeSingle<Borrador>()
   if (error) throw new Error(`Supabase bot_borradores: ${error.message}`)
   if (!data) return null
-  const ttl = data.parsed && 'tipo' in data.parsed && data.parsed.tipo === 'organizar' ? ORGANIZAR_TTL_MS : BORRADOR_TTL_MS
+  const ttl = data.parsed && 'tipo' in data.parsed && data.parsed.tipo === 'organizar' ? ORGANIZAR_TTL_MS : data.texto?.startsWith('[reunión]') ? REUNION_TTL_MS : BORRADOR_TTL_MS
   if (Date.now() - new Date(data.created_at).getTime() > ttl) return null
   return data
 }

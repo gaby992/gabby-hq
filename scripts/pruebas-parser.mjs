@@ -494,6 +494,12 @@ ok('¿qué cerré ayer? → pregunta libre', parse('¿qué cerré ayer?').kind =
   ok('16c: "Trabajar Google Ads PTHO" NO es «Shift Google Ads y SEO»', buscarParecida('Trabajar Google Ads PTHO', abiertas) === null, JSON.stringify(buscarParecida('Trabajar Google Ads PTHO', abiertas)))
   ok('16c: "Trabajar Google Ads" a secas tampoco se pega a Shift', buscarParecida('Trabajar Google Ads', abiertas) === null)
   {
+    const { validarReunion, accionesDeReunion } = await import('@/lib/asistente/reunion')
+    const r = validarReunion({ con_quien: 'Evolucionando Juntos', empresa: 'DATAVIA', resumen: 'Se habló del agente.', mias: [{ titulo: 'Mandar la propuesta', fecha: '2026-12-11' }, { titulo: 'Revisar el WhatsApp', hora: '10:00' }, { titulo: '' }], de_otros: ['Mandar el logo'] })
+    const acc = r ? accionesDeReunion(r) : []
+    ok('🎙️ reunión: 2 compromisos, la empresa de la reunión y sin hora si no hay día', acc.length === 2 && acc[0].empresa === 'DATAVIA' && acc[0].fecha === '2026-12-11' && !('hora' in acc[1]), JSON.stringify(acc))
+  }
+  {
     const nj = 'Terminar el monitoreo de X de Nicole Junkermann en Apify: cambiar la dirección del conector Apify MCP para agregar el robot de respaldo y probar con Claude'
     const academy = [{ id: 'a1', text: 'Empezar Claude Academy, Claude Code y Claude Design' }]
     ok('9 dic: una frase larga que solo comparte «Claude» NO es «Claude Academy»', buscarParecida(nj, academy) === null, JSON.stringify(buscarParecida(nj, academy)))

@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server'
 import { esChatChelsea, isAllowedChat } from '@/lib/asistente/telegram'
 import { enviarResumenChelsea } from '@/lib/asistente/canal-chelsea'
 import { conCanal } from '@/lib/asistente/canal'
-import { ERROR_GENERICO, handleCallback, handleDocumento, handleText, handleVoice, reply, type TelegramAudio } from '@/lib/asistente/motor'
+import { ERROR_GENERICO, esReunion, handleCallback, handleDocumento, handleReunion, handleText, handleVoice, reply, type TelegramAudio } from '@/lib/asistente/motor'
+import { waitUntil } from '@vercel/functions'
 import { fotoMasGrande } from '@/lib/documentos/entrada'
 
 // Telegram → here (webhook). The engine lives in src/lib/asistente/motor.ts
@@ -12,7 +13,8 @@ import { fotoMasGrande } from '@/lib/documentos/entrada'
 // LLM (20 s cap), so give the function some room.
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
-export const maxDuration = 60
+// 🎙️ A meeting audio is transcribed after answering Telegram (waitUntil), so it gets more room.
+export const maxDuration = 300
 
 export async function POST(request: Request) {
   const update = await request.json().catch(() => null)
@@ -50,6 +52,22 @@ export async function POST(request: Request) {
   if (!isAllowedChat(chatId)) {
     console.warn(`[bot] chat no autorizado: ${chatId}`)
     await conCanal({ tipo: 'telegram' }, () => reply(chatId, 'No autorizado'))
+    return NextResponse.json({ ok: true })
+  }
+
+  // 🎙️ A meeting: answer Telegram right away (so it does not resend the update) and work in the background.
+  const audioLargo: TelegramAudio | undefined = message.voice ?? message.audio
+  if (audioLargo?.file_id && esReunion(audioLargo)) {
+    waitUntil(
+      conCanal({ tipo: 'telegram' }, async () => {
+        try {
+          await handleReunion(chatId, audioLargo)
+        } catch (err) {
+          console.error('[bot] reunión:', err)
+          await reply(chatId, ERROR_GENERICO)
+        }
+      })
+    )
     return NextResponse.json({ ok: true })
   }
 

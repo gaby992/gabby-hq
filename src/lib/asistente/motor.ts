@@ -26,7 +26,8 @@ import { responderNarrada, type Narrada } from '@/lib/asistente/narracion'
 import { guardarAlarma } from '@/lib/asistente/registro-listas'
 import { historial } from '@/lib/asistente/conversacion'
 import { botonesElegir, conIds, ejecutarAccion, manejarAccion, manejarPorTitulo, type AccionParams, type Respuesta } from '@/lib/asistente/acciones'
-import { interpretar, registrarInterpretacion, type Interpretacion } from '@/lib/asistente/interprete'
+import { construirContextoInterprete, interpretar, registrarInterpretacion, type Interpretacion } from '@/lib/asistente/interprete'
+import { accionesDeReunion, analizarReunion, textoReunion } from '@/lib/asistente/reunion'
 import {
   ejecutarPlan,
   ejecutarUna,
@@ -1086,6 +1087,69 @@ export interface TelegramAudio {
   file_id: string
   duration?: number
   mime_type?: string
+  file_size?: number
+}
+
+/** 🎙️ An audio longer than a voice note is a meeting. */
+export function esReunion(audio: TelegramAudio): boolean {
+  return (audio.duration ?? 0) > MAX_AUDIO_SECONDS
+}
+
+/** Telegram lets a bot download files up to 20 MB. */
+const MAX_BYTES_TELEGRAM = 20 * 1024 * 1024
+
+/**
+ * 🎙️ Modo reunión: transcribe the meeting, then the summary, what the other side owes,
+ * and HER promises as a plan with the usual buttons. Nothing is created without her OK.
+ */
+export async function handleReunion(chatId: number, audio: TelegramAudio) {
+  if ((audio.file_size ?? 0) > MAX_BYTES_TELEGRAM) {
+    await reply(chatId, '⚠️ Ese audio pesa más de 20 MB y Telegram no me deja bajarlo. Mándalo como nota de voz (pesa mucho menos) o en dos partes.')
+    return
+  }
+  const min = Math.round((audio.duration ?? 0) / 60)
+  await reply(chatId, `🎧 Escuchando la reunión (${min} min)… te mando el resumen y tus pendientes en un ratito.`)
+  const t0 = Date.now()
+  let texto = ''
+  try {
+    const { bytes, path } = await downloadTelegramFile(audio.file_id)
+    texto = await transcribirAudio(bytes, path.split('/').pop() || 'reunion.ogg')
+  } catch (err) {
+    console.error(`[reunion] transcripción: ${mensajeError(err)}`)
+    await reply(chatId, `⚠️ No pude escuchar el audio: ${motivoParaUsuario(err)}`)
+    return
+  }
+  if (!texto) {
+    await reply(chatId, 'No logré sacar nada del audio. ¿Se oye bien?')
+    return
+  }
+  const companies = await cargarEmpresas()
+  const r = await analizarReunion(texto, companies.map((c) => c.name.trim())).catch((err) => {
+    console.error(`[reunion] análisis: ${mensajeError(err)}`)
+    return null
+  })
+  // The transcript stays in the log, so nothing said is lost even if the reading failed.
+  await registrarInterpretacion({ chat_id: chatId, pregunta: `[reunión ${min} min] ${texto}`, respuesta: r ? JSON.stringify(r) : 'ERROR: no se pudo leer la reunión', modelo: 'reunion', tokens_in: 0, tokens_out: 0, ms: Date.now() - t0 })
+  if (!r) {
+    await reply(chatId, '⚠️ Escuché la reunión pero no pude sacar el resumen. Guardé lo que se dijo; pídeselo a Clau.')
+    return
+  }
+  const cabeza = textoReunion(r)
+  if (r.mias.length === 0) {
+    await reply(chatId, `${cabeza}
+
+✅ No encontré nada que tú quedaras en hacer.`)
+    return
+  }
+  const contexto = await construirContextoInterprete(chatId, companies)
+  const acciones = resolverAcciones(accionesDeReunion(r), contexto, companies)
+  const nonce = await borradorConNonce(chatId, `[reunión] ${r.con_quien ?? ''}`.trim(), { tipo: 'plan', acciones })
+  const plan = renderPlan(acciones).replace(/^Entendí:/, '✅ Lo que TÚ quedaste en hacer:')
+  await reply(chatId, `${cabeza}
+
+${plan}
+
+¿Las creo? Puedes corregir antes: «la 2 es de IM», «quita la 3», «la 1 el viernes».`, botonesPlan(nonce, false))
 }
 
 /** Ajuste 16c: the transcription of the voice note being handled, per chat (only shown when it was not understood). */
@@ -1096,9 +1160,8 @@ function loQueOi(chatId: number): string | null {
 }
 
 export async function handleVoice(chatId: number, audio: TelegramAudio) {
-  const duration = audio.duration ?? 0
-  if (duration > MAX_AUDIO_SECONDS) {
-    await reply(chatId, `Mándame un audio más corto (máx ${MAX_AUDIO_SECONDS / 60} min).`)
+  if (esReunion(audio)) {
+    await handleReunion(chatId, audio)
     return
   }
   const { bytes, path } = await downloadTelegramFile(audio.file_id)
