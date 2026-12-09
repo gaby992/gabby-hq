@@ -35,6 +35,8 @@ export const GENERICAS = new Set([
   'llamada', 'junta', 'cita', 'pago', 'pagos', 'factura', 'facturas', 'documento', 'documentos', 'archivo', 'archivos',
   // tools she uses for every client: never the identity of a task (ajuste 16c)
   'google', 'quickbooks', 'keywords', 'estrategia', 'reporte', 'cashflow',
+  // AI and dev tools she uses everywhere (9 dic: «Claude» paired a NJ/Apify task with «Claude Academy»)
+  'claude', 'chatgpt', 'gemini', 'lovable', 'vercel', 'github', 'telegram', 'whatsapp', 'supabase', 'conector', 'monitoreo',
   'suscripcion', 'cuenta', 'cuentas', 'persona', 'personas', 'gente', 'lista', 'nota', 'notas', 'plan', 'planes',
 ])
 
@@ -136,7 +138,11 @@ export function candidatasParecidas<T extends { text: string }>(titulo: string, 
       continue
     }
     const comun = claveComun(titulo, t.text)
-    if (comun) porClave.push({ tarea: t, score: s, motivo: `palabra clave «${comun}»` })
+    if (!comun) continue
+    // A long sentence that shares ONE word with a task is not that task: it needs two, or a title that looks alike.
+    const claves = palabrasClave(titulo)
+    if (claves.length >= 4 && s < 0.3 && claves.filter((k) => claveEn(k, t.text)).length < 2) continue
+    porClave.push({ tarea: t, score: s, motivo: `palabra clave «${comun}»` })
   }
   similares.sort((a, b) => b.score - a.score)
   if (porClave.length === 1) return [...similares, porClave[0]]

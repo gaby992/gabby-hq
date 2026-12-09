@@ -493,6 +493,11 @@ ok('¿qué cerré ayer? → pregunta libre', parse('¿qué cerré ayer?').kind =
   const abiertas = [{ id: '1', text: 'Shift Google Ads y SEO' }, { id: '2', text: 'Terminar QuickBooks de IM' }, { id: '3', text: 'Marketing Team' }]
   ok('16c: "Trabajar Google Ads PTHO" NO es «Shift Google Ads y SEO»', buscarParecida('Trabajar Google Ads PTHO', abiertas) === null, JSON.stringify(buscarParecida('Trabajar Google Ads PTHO', abiertas)))
   ok('16c: "Trabajar Google Ads" a secas tampoco se pega a Shift', buscarParecida('Trabajar Google Ads', abiertas) === null)
+  {
+    const nj = 'Terminar el monitoreo de X de Nicole Junkermann en Apify: cambiar la dirección del conector Apify MCP para agregar el robot de respaldo y probar con Claude'
+    const academy = [{ id: 'a1', text: 'Empezar Claude Academy, Claude Code y Claude Design' }]
+    ok('9 dic: una frase larga que solo comparte «Claude» NO es «Claude Academy»', buscarParecida(nj, academy) === null, JSON.stringify(buscarParecida(nj, academy)))
+  }
   ok('16c: "Terminar QuickBooks de PD" NO es el de IM', buscarParecida('Terminar QuickBooks de PD', abiertas) === null)
   ok('16c: lo que sí es lo mismo se sigue encontrando', buscarParecida('armar el equipo de marketing', abiertas)?.tarea.id === '3' && buscarParecida('terminar quickbooks de IM', abiertas)?.tarea.id === '2')
   ok('16c: PTHO vs TOTT son nombres distintos; SEO no es un nombre', nombresDistintos('keywords PTHO', 'keywords TOTT') && !nombresDistintos('SEO de PTHO', 'estrategia PTHO') && !nombresDistintos('Google Ads y SEO', 'Google Ads PTHO'))
@@ -602,7 +607,7 @@ ok('¿qué cerré ayer? → pregunta libre', parse('¿qué cerré ayer?').kind =
   const tc = textoResumenGabby(cie)
   ok('18g: el cierre dice lo hecho hoy y lo que sigue pendiente', cie.hechas?.length === 1 && cie.textos.notaHechas === '1 cerrada' && cie.alto > man.alto - 400 && /^🌙 <b>Cierre · Sábado/.test(tc) && /Hecho hoy \(1\)/.test(tc) && /<b>PD<\/b> · Bancos/.test(tc) && /Sigue pendiente \(3/.test(tc), tc)
   const ev = cuerpoEvento({ text: 'Reunión con CPT', due_date: '2026-11-14', due_time: '13:00', priority: 'normal', importante: false, company_name: 'DATAVIA' })
-  ok('18g: una tarea con hora avisa en Calendar 1 hora antes y 15 min antes', JSON.stringify(ev.reminders.overrides.map((x) => x.minutes)) === '[60,15]', JSON.stringify(ev.reminders))
+  ok('18g: una tarea con hora avisa en Calendar 1 hora antes y 10 min antes', JSON.stringify(ev.reminders.overrides.map((x) => x.minutes)) === '[60,10]', JSON.stringify(ev.reminders))
 }
 
 // ── Ajuste 18h: la alerta de correo como ficha ──
