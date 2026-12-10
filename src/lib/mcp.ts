@@ -8,6 +8,7 @@
 // Sin sesión ni OAuth: la llave va en la URL (/api/mcp/<llave>) y sale de un
 // secreto del servidor. Quien no tiene la URL completa no entra.
 
+import { siguienteCap } from '@/lib/series'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { createServerClient } from '@/lib/supabase-server'
 import { ejecutarAccion } from '@/lib/asistente/acciones'
@@ -344,7 +345,12 @@ export const HERRAMIENTAS: Herramienta[] = [
     run: async (a) => {
       const t = await unaTarea(a)
       if (a.borrar === true) return await ejecutarAccion({ accion: 'borra' }, [t.id])
-      if (a.hecha === true) return await ejecutarAccion({ accion: 'listo' }, [t.id])
+      if (a.hecha === true) {
+        const r = await ejecutarAccion({ accion: 'listo' }, [t.id])
+        // A series episode seen from here also brings the next one, like the Series page does.
+        await siguienteCap(t.id)
+        return r
+      }
       const db = createServerClient()
       const hechos: string[] = []
       const cambios: Cambios = {}

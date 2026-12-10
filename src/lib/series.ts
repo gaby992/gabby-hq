@@ -1,5 +1,6 @@
 import { createServerClient } from '@/lib/supabase-server'
 import { cancunYmd, formatCortoEs } from '@/lib/asistente/cancun'
+import { guardarTarea } from '@/lib/asistente/tareas'
 
 // Series: Gabby's mini-dramas, read straight from her "Serie: …" tasks (one task
 // per episode, with the release day and a 10:30 alarm). No table of its own: the
@@ -128,4 +129,20 @@ export async function cargarEnFila(): Promise<EnFila[]> {
     out.push({ id: t.id, nombre: m[1].trim(), plataforma: m[2]?.trim() || null, detalle: (m[3] ?? '').trim() })
   }
   return out
+}
+
+// When she marks an episode seen and the show has no more episode tasks open
+// (series with every episode already out), the next one is created, sin fecha.
+export async function siguienteCap(id: string) {
+  const db = createServerClient()
+  const { data: t } = await db.from('tasks').select('text, company_id').eq('id', id).maybeSingle<{ text: string; company_id: string | null }>()
+  if (!t) return
+  const m = /^(serie:\s*.+?)\s*[—–-]\s*cap(?:[ií]tulo)?\s+(\d+)\s+de\s+(\d+)/i.exec(t.text.trim())
+  if (!m) return
+  const [, base, n, total] = m
+  if (Number(n) >= Number(total)) return
+  const { data: abiertas } = await db.from('tasks').select('id').eq('done', false).ilike('text', `${base.replace(/[%_]/g, '')}%`).limit(1)
+  if (abiertas && abiertas.length) return
+  const sig = Number(n) + 1
+  await guardarTarea({ text: `${base} — cap ${sig} de ${total}${sig === Number(total) ? ', final' : ''}`, priority: 'cuando', importante: false, company_id: t.company_id, company_name: null, due_date: null, due_time: null })
 }
