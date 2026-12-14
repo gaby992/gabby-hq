@@ -209,7 +209,7 @@ function modeloActual(): string {
     const c = llmConfig()
     return `${c.model} (${c.provider})`
   } catch {
-    return process.env.LLM_MODEL ?? 'gpt-5-mini'
+    return process.env.LLM_MODEL ?? 'gpt-6-luna'
   }
 }
 

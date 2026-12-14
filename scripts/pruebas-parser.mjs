@@ -494,6 +494,11 @@ ok('¿qué cerré ayer? → pregunta libre', parse('¿qué cerré ayer?').kind =
   ok('16c: "Trabajar Google Ads PTHO" NO es «Shift Google Ads y SEO»', buscarParecida('Trabajar Google Ads PTHO', abiertas) === null, JSON.stringify(buscarParecida('Trabajar Google Ads PTHO', abiertas)))
   ok('16c: "Trabajar Google Ads" a secas tampoco se pega a Shift', buscarParecida('Trabajar Google Ads', abiertas) === null)
   {
+    const { modeloVigente, esfuerzoRazonamiento } = await import('@/lib/asistente/llm')
+    ok('14 dic: gpt-5-mini (y su snapshot) ya no se llama: va a gpt-6-luna', modeloVigente('gpt-5-mini') === 'gpt-6-luna' && modeloVigente('gpt-5-mini-2025-08-07') === 'gpt-6-luna' && modeloVigente('gpt-6.1-terra') === 'gpt-6.1-terra')
+    ok('14 dic: Luna razona "none", gpt-5 "minimal", gpt-4.1 nada', esfuerzoRazonamiento('gpt-6-luna') === 'none' && esfuerzoRazonamiento('gpt-6.2-sol') === 'low' && esfuerzoRazonamiento('gpt-5') === 'minimal' && esfuerzoRazonamiento('claude-haiku-5-5') === null)
+  }
+  {
     const { validarReunion, accionesDeReunion } = await import('@/lib/asistente/reunion')
     const r = validarReunion({ con_quien: 'Evolucionando Juntos', empresa: 'DATAVIA', resumen: 'Se habló del agente.', mias: [{ titulo: 'Mandar la propuesta', fecha: '2026-12-11' }, { titulo: 'Revisar el WhatsApp', hora: '10:00' }, { titulo: '' }], de_otros: ['Mandar el logo'] })
     const acc = r ? accionesDeReunion(r) : []

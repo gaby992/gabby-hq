@@ -1,3 +1,4 @@
+import { MODELO_POR_DEFECTO, esfuerzoRazonamiento, modeloVigente } from '@/lib/asistente/llm'
 // Fase 14: getting the words out of what she sends.
 //   · PDF with a text layer → pdf-parse (no network, no cost).
 //   · A photo, a screenshot, or a scanned PDF (text layer empty) → the
@@ -23,7 +24,7 @@ export interface Extraccion {
 
 /** The model that reads images. Vision is a different job from the interpreter, so it has its own var. */
 export function modeloVision(): string {
-  return (process.env.LLM_MODEL_VISION ?? process.env.LLM_MODEL ?? 'gpt-5-mini').trim()
+  return modeloVigente(process.env.LLM_MODEL_VISION ?? process.env.LLM_MODEL ?? MODELO_POR_DEFECTO)
 }
 
 function recortar(s: string): string {
@@ -71,6 +72,7 @@ export async function textoDeImagen(bytes: ArrayBuffer, tipo: string): Promise<s
       body: JSON.stringify({
         model: modelo,
         max_completion_tokens: 4000,
+        ...(esfuerzoRazonamiento(modelo) ? { reasoning_effort: esfuerzoRazonamiento(modelo) } : {}),
         messages: [
           { role: 'system', content: PROMPT_VISION },
           {

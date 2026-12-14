@@ -41,7 +41,7 @@ function pct(n: number, d: number): string {
 /**
  * /correo/evaluar (fase 6-E): every mail of the window, how production and
  * each evaluated model classified it, and Gabby's verdict per row. The
- * accuracy per model at the top decides gpt-5-mini vs JEV vs Claude with
+ * accuracy per model at the top decides gpt-6-luna vs JEV vs Claude with
  * real data. Running a model here never changes a mail's state.
  */
 export default function EvaluarPage() {
@@ -130,7 +130,7 @@ export default function EvaluarPage() {
       </div>
       <p className="text-sm text-[#888888]">
         Reclasifica los correos de estos días con otro modelo sin cambiar nada, y marca en cada fila qué debió ser. El % de acierto por modelo
-        se calcula solo sobre las filas con veredicto. Modelo: <code>openai:gpt-5-mini</code>, <code>anthropic:claude-haiku-5-5</code> o{' '}
+        se calcula solo sobre las filas con veredicto. Modelo: <code>openai:gpt-6-luna</code>, <code>anthropic:claude-haiku-5-5</code> o{' '}
         <code>compatible:&lt;modelo JEV&gt;</code> (usa LLM_CORREO_BASE_URL / LLM_CORREO_API_KEY).
       </p>
 
@@ -142,7 +142,7 @@ export default function EvaluarPage() {
         <select value={dias} onChange={(e) => setDias(Number(e.target.value))} className={sel}>
           {[3, 7, 14, 30].map((d) => <option key={d} value={d}>{d} días</option>)}
         </select>
-        <input value={modelo} onChange={(e) => setModelo(e.target.value)} placeholder="openai:gpt-5-mini" className={`${sel} w-56`} />
+        <input value={modelo} onChange={(e) => setModelo(e.target.value)} placeholder="openai:gpt-6-luna" className={`${sel} w-56`} />
         <button onClick={correr} disabled={corriendo || !modelo.trim()} className="px-3 py-1 text-xs font-medium rounded-md bg-[#7F77DD]/15 text-[#7F77DD] hover:bg-[#7F77DD]/25 disabled:opacity-50">
           {corriendo ? 'Evaluando…' : 'Evaluar con este modelo'}
         </button>

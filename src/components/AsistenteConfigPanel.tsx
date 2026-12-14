@@ -105,7 +105,7 @@ export default function AsistenteConfigPanel() {
             Costo del LLM en {costo.mes}: <span className="text-[#e8e8e8] font-medium">${costo.usd.toFixed(4)} USD</span>
             {' · '}{costo.turnos} turnos ({Object.entries(costo.porTipo).map(([k, v]) => `${v} ${k}`).join(', ') || 'ninguno'})
             {' · '}{costo.tokens_in.toLocaleString()} tokens de entrada, {costo.tokens_out.toLocaleString()} de salida
-            <span className="text-[#555555]"> · precio de lista de gpt-5-mini</span>
+            <span className="text-[#555555]"> · precio de lista de gpt-6-luna</span>
           </span>
         ) : (
           <span className="text-[#555555]">Cargando costo…</span>

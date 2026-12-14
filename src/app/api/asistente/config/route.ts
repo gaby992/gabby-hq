@@ -9,9 +9,9 @@ import { mensajeError } from '@/lib/errores'
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 
-/** List prices of gpt-5-mini (USD per 1M tokens), the default model. */
-const USD_IN = 0.25
-const USD_OUT = 2.0
+/** List prices of gpt-6-luna (USD per 1M tokens), the default model since 14 dic 2026. */
+const USD_IN = 0.1
+const USD_OUT = 0.5
 
 async function costoDelMes() {
   const inicio = new Date()
@@ -38,7 +38,7 @@ async function costoDelMes() {
     tokens_in,
     tokens_out,
     usd: Math.round((tokens_in * USD_IN + tokens_out * USD_OUT) / 1e6 * 10000) / 10000,
-    precios: { entrada_por_millon: USD_IN, salida_por_millon: USD_OUT, modelo_referencia: 'gpt-5-mini' },
+    precios: { entrada_por_millon: USD_IN, salida_por_millon: USD_OUT, modelo_referencia: 'gpt-6-luna' },
   }
 }
 
