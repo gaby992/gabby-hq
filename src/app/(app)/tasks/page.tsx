@@ -32,7 +32,7 @@ function TasksPageContent() {
   const today = todayYmd()
 
   const fetchData = useCallback(async () => {
-    const [{ data: tasksData }, { data: companiesData }, { data: notasData }] = await Promise.all([
+    const [{ data: tasksData }, { data: companiesData }, { data: notasData }, { data: proyectosData }] = await Promise.all([
       supabase
         .from('tasks')
         .select('*, company:companies(*), subtasks(*)')
@@ -41,10 +41,17 @@ function TasksPageContent() {
         .order('created_at', { ascending: false }),
       supabase.from('companies').select('*').order('name'),
       supabase.from('notas_empresa').select('*'),
+      // Project steps carry their project's name, so «Evolucionando Juntos» shows on each step.
+      supabase.from('proyectos').select('id, nombre'),
     ])
+    const nombreProyecto = new Map(((proyectosData ?? []) as { id: string; nombre: string }[]).map((p) => [p.id, p.nombre]))
     // Reminders far ahead and tasks that have not started yet stay out of the list until their time.
     const hoyCancun = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Cancun' }).format(new Date())
-    setTasks(((tasksData ?? []) as Task[]).filter((t) => t.done || !todaviaNo(t, hoyCancun)))
+    setTasks(
+      ((tasksData ?? []) as Task[])
+        .filter((t) => t.done || !todaviaNo(t, hoyCancun))
+        .map((t) => ({ ...t, proyecto_nombre: t.proyecto_id ? nombreProyecto.get(t.proyecto_id) ?? null : null }))
+    )
     setCompanies(companiesData ?? [])
     setNotas((notasData as NotaEmpresa[]) ?? [])
     setLoading(false)

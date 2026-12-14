@@ -25,6 +25,10 @@ export interface Subtask {
 export interface Task {
   id: string
   company_id: string | null
+  /** Set when the task is a step of a project (tasks.proyecto_id). */
+  proyecto_id?: string | null
+  /** Filled in by the Tasks page from proyectos.nombre, to show which project a step belongs to. */
+  proyecto_nombre?: string | null
   text: string
   priority: Priority
   due_date: string | null

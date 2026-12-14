@@ -188,6 +188,11 @@ export default function TaskCard({ task, companies, onUpdate, today, defaultExpa
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {task.company && <CompanyBadge company={task.company} size="xs" />}
+            {task.proyecto_nombre && (
+              <span className="text-xs px-1.5 py-0.5 rounded bg-[#2a2338] text-[#c4b5fd] font-medium" title="Paso de este proyecto">
+                📁 {task.proyecto_nombre}
+              </span>
+            )}
             <PriorityBadge priority={task.priority} />
             <ImportantBadge importante={task.importante} />
             <DueDateLabel date={task.due_date} time={task.due_time} today={today} />
