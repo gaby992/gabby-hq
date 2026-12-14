@@ -67,6 +67,9 @@ export default function CorreoPage() {
   const [abierto, setAbierto] = useState<Set<string>>(new Set())
   const [cuerpos, setCuerpos] = useState<Record<string, string>>({})
   const [mensaje, setMensaje] = useState<string | null>(null)
+  // Several at once: tick the boxes, then one button archives them all.
+  const [marcados, setMarcados] = useState<Set<string>>(new Set())
+  const [enLote, setEnLote] = useState(false)
 
   useEffect(() => {
     fetch('/api/correo/cuentas').then((r) => r.json()).then((j) => setCuentas(j?.cuentas ?? [])).catch(() => {})
@@ -94,6 +97,48 @@ export default function CorreoPage() {
   }, [estado, cuenta, urgencia, tipo, q])
 
   useEffect(() => { load() }, [load])
+  // A new filter is a new list: nothing stays ticked from the old one.
+  useEffect(() => { setMarcados(new Set()) }, [estado, cuenta, urgencia, tipo, q])
+
+  function marcar(id: string) {
+    setMarcados((s) => {
+      const next = new Set(s)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+  const todosMarcados = items.length > 0 && items.every((i) => marcados.has(i.id))
+  function marcarTodos() {
+    setMarcados(todosMarcados ? new Set() : new Set(items.map((i) => i.id)))
+  }
+
+  async function decidirLote(accion: CorreoAccion) {
+    const ids = items.filter((i) => marcados.has(i.id)).map((i) => i.id)
+    if (ids.length === 0) return
+    setMensaje(null)
+    setError(null)
+    setEnLote(true)
+    const prev = items
+    if (estado !== 'all') setItems((is) => is.filter((i) => !marcados.has(i.id)))
+    try {
+      const res = await fetch('/api/correo', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids, accion }) })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !Array.isArray(json)) throw new Error(json?.error ?? `HTTP ${res.status}`)
+      const fallidos = json.filter((r: { error?: string }) => r?.error)
+      setMarcados(new Set())
+      setMensaje(`${CORREO_ACCION_LABELS[accion]}: ${ids.length - fallidos.length} de ${ids.length} listos`)
+      if (fallidos.length > 0) {
+        setError(`${fallidos.length} no se pudieron: ${fallidos[0].error}`)
+        load()
+      } else if (estado === 'all') load()
+    } catch (err) {
+      setItems(prev)
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setEnLote(false)
+    }
+  }
 
   async function decidir(id: string, accion: CorreoAccion) {
     setMensaje(null)
@@ -179,6 +224,37 @@ export default function CorreoPage() {
       {mensaje && <p className="text-xs text-emerald-400">{mensaje}</p>}
       {error && <p className="text-xs text-red-400">{error}</p>}
 
+      {items.length > 0 && (
+        <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 bg-[#141414] border border-[#2a2a2a] rounded-lg px-3 py-2">
+          <label className="flex items-center gap-2 text-xs text-[#aaaaaa] cursor-pointer select-none">
+            <input type="checkbox" checked={todosMarcados} onChange={marcarTodos} className="h-4 w-4 accent-[#7c5cff]" />
+            {todosMarcados ? 'Quitar todos' : `Seleccionar los ${items.length}`}
+          </label>
+          {marcados.size > 0 && (
+            <>
+              <span className="text-xs text-[#e8e8e8] font-medium">{marcados.size} seleccionados</span>
+              <button
+                onClick={() => decidirLote('archivar')}
+                disabled={enLote}
+                className="px-3 py-1 text-xs rounded-md bg-[#7c5cff] hover:bg-[#6a4ae6] text-white font-medium disabled:opacity-50"
+              >
+                {enLote ? 'Archivando…' : `🗄 Archivar ${marcados.size}`}
+              </button>
+              <button
+                onClick={() => decidirLote('chelsea')}
+                disabled={enLote}
+                className="px-2.5 py-1 text-xs rounded-md bg-[#2a2a2a] hover:bg-[#333333] text-[#aaaaaa] disabled:opacity-50"
+              >
+                📨 Para Chelsea
+              </button>
+              <button onClick={() => setMarcados(new Set())} className="px-2 py-1 text-xs rounded-md text-[#888888] hover:text-[#e8e8e8]">
+                Cancelar
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
       {!loading && items.length === 0 && <div className="text-sm text-[#888888] text-center py-12">Nada aquí ✨</div>}
 
       <div className="space-y-1.5">
@@ -187,8 +263,15 @@ export default function CorreoPage() {
           const u = c.urgencia ?? 'media'
           const f = fechaCorta(c.recibido_en)
           return (
-            <div key={c.id} className="bg-[#1c1c1c] border border-[#2a2a2a] rounded-lg px-3 py-2.5">
+            <div key={c.id} className={`border rounded-lg px-3 py-2.5 ${marcados.has(c.id) ? 'bg-[#221d36] border-[#7c5cff]' : 'bg-[#1c1c1c] border-[#2a2a2a]'}`}>
               <div className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={marcados.has(c.id)}
+                  onChange={() => marcar(c.id)}
+                  aria-label="Seleccionar este correo"
+                  className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-[#7c5cff]"
+                />
                 <span title={CORREO_URGENCIA_LABELS[u]} className="mt-0.5">{CORREO_URGENCIA_EMOJI[u]}</span>
                 <div className="flex-1 min-w-0 cursor-pointer" onClick={() => toggle(c.id)}>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
