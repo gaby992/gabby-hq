@@ -180,9 +180,8 @@ export default function ResumenPage() {
   if (!datos && !error) return <div className="text-sm py-8 text-center" style={{ color: CLARO.textoSuave }}>Loading...</div>
   if (!datos) return <p className="text-xs text-red-400">No se pudo cargar: {error}</p>
 
+  // 21 dic 2026: fuera "Hoy sí o sí" y "Vencidas" (la rueda de hámster); quedan los que piden algo de otros.
   const kpis = [
-    { emoji: '🔥', label: 'Hoy sí o sí', n: datos.kpis.hoy, color: '#f87171', href: '/hoy#col-hoy' },
-    { emoji: '🔺', label: 'Vencidas', n: datos.kpis.vencidas, color: '#f87171', href: '/hoy#col-hoy' },
     { emoji: '⏳', label: 'Esperando', n: datos.kpis.esperando, color: CLARO.acento, href: '/hoy#col-esperando' },
     { emoji: '📧', label: 'Correos', n: datos.kpis.correos, color: '#1D9E75', href: '/hoy#col-correos' },
   ]
@@ -287,8 +286,69 @@ export default function ResumenPage() {
         </section>
       )}
 
+      {/* ── 21 dic 2026: las 3 de hoy + lo logrado (Crear → Terminar → Monetizar) ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+        <section className="lg:col-span-2 rounded-xl px-5 py-4" style={{ backgroundColor: CLARO.tarjeta, border: `1px solid ${CLARO.borde}` }}>
+          <header className="flex items-center justify-between mb-3">
+            <h2 className="text-[13px] font-semibold" style={{ color: CLARO.texto }}>🎯 Tus 3 de hoy</h2>
+            <span className="text-[11px]" style={{ color: CLARO.textoSuave }}>
+              {datos.tres.filter((t) => t.hecha).length} de {datos.tres.length} terminadas{datos.tres_extra > 0 ? ` · +${datos.tres_extra} con ⭐ esperando lugar` : ''}
+            </span>
+          </header>
+          {datos.tres.length === 0 ? (
+            <p className="text-[13px]" style={{ color: CLARO.textoSuave }}>Todavía no hay ⭐ para hoy. Pídele a Claude tus 3 del día.</p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {datos.tres.map((t, i) => {
+                const busy = ocupadas.has(t.id)
+                return (
+                  <div key={t.id} className={`rounded-lg p-3 flex flex-col gap-2 ${t.hecha ? 'opacity-60' : ''}`} style={{ backgroundColor: CLARO.fondo, border: `1px solid ${t.hecha ? '#1D9E75' : CLARO.borde}` }}>
+                    <div className="flex items-center justify-between">
+                      <span className="text-lg font-bold" style={{ color: CLARO.textoSuave }}>{i + 1}</span>
+                      <button
+                        onClick={() => void (t.hecha ? null : completar(t.id))}
+                        disabled={busy || t.hecha}
+                        title={t.hecha ? 'Terminada' : 'Terminé'}
+                        className="w-[22px] h-[22px] rounded-md border-2 text-[12px] leading-[18px] text-white transition-colors disabled:cursor-default hover:bg-[#262626]"
+                        style={{ borderColor: t.hecha || busy ? '#1D9E75' : '#555555', backgroundColor: t.hecha || busy ? '#1D9E75' : 'transparent' }}
+                      >
+                        {t.hecha ? '✓' : ''}
+                      </button>
+                    </div>
+                    <p className={`text-[13px] leading-5 ${t.hecha ? 'line-through' : ''}`} style={{ color: CLARO.texto }}>{t.text}</p>
+                    <div className="flex items-center gap-1.5 mt-auto">
+                      <Empresa empresa={t.empresa} />
+                      {t.hora && <span className="text-[10px]" style={{ color: CLARO.textoSuave }}>{hora12(t.hora)}</span>}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </section>
+        <section className="rounded-xl px-5 py-4" style={{ backgroundColor: CLARO.tarjeta, border: `1px solid ${CLARO.borde}` }}>
+          <header className="flex items-center justify-between mb-3">
+            <h2 className="text-[13px] font-semibold" style={{ color: CLARO.texto }}>🏆 Logrado hoy</h2>
+            <span className="text-xl font-bold" style={{ color: datos.logrados.length ? '#1D9E75' : CLARO.textoApagado }}>{datos.logrados.length}</span>
+          </header>
+          {datos.logrados.length === 0 ? (
+            <p className="text-[13px]" style={{ color: CLARO.textoSuave }}>Lo que termines hoy aparece aquí ✨</p>
+          ) : (
+            <ul className="space-y-1.5 max-h-56 overflow-y-auto">
+              {datos.logrados.map((l) => (
+                <li key={l.id} className="flex items-start gap-2 text-[12px] leading-5" style={{ color: CLARO.texto }}>
+                  <span className="text-[#1D9E75]">✓</span>
+                  <span className="min-w-0 flex-1">{l.text}</span>
+                  <span className="text-[10px] tabular-nums flex-shrink-0" style={{ color: CLARO.textoSuave }}>{hora12(l.hora)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
       {/* ── KPIs ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 gap-3">
         {kpis.map((k) => (
           <Link key={k.label} href={k.href} className="rounded-xl px-4 py-3 hover:border-[#555555] transition-colors" style={{ backgroundColor: CLARO.tarjeta, border: `1px solid ${CLARO.borde}` }}>
             <p className="text-[11px] font-medium" style={{ color: CLARO.textoSuave }}>{k.emoji} {k.label}</p>

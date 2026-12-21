@@ -14,7 +14,8 @@ import { cargarCuentas } from '@/lib/correo/cuentas'
 import { eventosDelDia, PAGO_HORA, type EventoDia } from '@/lib/google/calendar'
 import { explicarErrorGoogle, googleConfigurado } from '@/lib/google/oauth'
 import { mensajeError } from '@/lib/errores'
-import { cancunYmd, formatDiaLargoEs } from './cancun'
+import { cancunDayBounds, cancunYmd, formatDiaLargoEs } from './cancun'
+import { esDeSeries } from '@/lib/horizonte'
 import { cargarConfig } from './config'
 import { cargarPanorama, type Panorama } from './narracion'
 import { listarPagos } from './pagos'
@@ -68,6 +69,12 @@ export interface Resumen {
   /** Fase 12b: why, in plain words, and whether Reconectar fixes it. */
   calendar_error: { texto: string; reconectar: boolean; url?: string; urlTexto?: string } | null
   prioridades: Prioridad[]
+  /** 21 dic 2026: las 3 del día = las ⭐ que vencen hoy (abiertas y ya hechas). */
+  tres: { id: string; text: string; empresa: { name: string; color: string } | null; hora: string | null; hecha: boolean }[]
+  /** Cuántas ⭐ de hoy hay además de las 3 que se muestran. */
+  tres_extra: number
+  /** Lo que terminó hoy (sin series ni tareas del equipo), lo más reciente primero. */
+  logrados: { id: string; text: string; empresa: { name: string; color: string } | null; hora: string }[]
   correos: CorreoResumen[]
   notas: { company_id: string; empresa: string; color: string; nota: string; updated_at: string }[]
   /** Fase 14: lo que vence en los próximos 45 días (contratos, pólizas, identificaciones). */
@@ -246,6 +253,30 @@ export async function cargarResumen(today: string = cancunYmd()): Promise<Resume
     for (const t of queSigue.porVencer) push(t, t.due_date ? `vence ${t.due_date.slice(8, 10)}/${t.due_date.slice(5, 7)}` : '')
   }
 
+  // ── 21 dic 2026: las 3 del día (⭐ que vencen hoy) y lo logrado hoy ──
+  const { startIso, endIso } = cancunDayBounds(today)
+  const [hechasHoyRes, estrellaHechaRes] = await Promise.all([
+    db.from('tasks').select('id, text, company_id, completed_at, estado').eq('done', true).gte('completed_at', startIso).lt('completed_at', endIso).order('completed_at', { ascending: false }).limit(50),
+    db.from('tasks').select('id, text, company_id, due_time').eq('done', true).eq('importante', true).eq('due_date', today),
+  ])
+  if (hechasHoyRes.error) console.error(`[resumen] logrados: ${hechasHoyRes.error.message}`)
+  const horaDe = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Cancun', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso))
+  const logrados = ((hechasHoyRes.data as { id: string; text: string; company_id: string | null; completed_at: string; estado: string | null }[] | null) ?? [])
+    .filter((t) => !esDeSeries(t) && t.estado !== 'esperando')
+    .map((t) => ({ id: t.id, text: t.text, empresa: empresaDe(companies, t.company_id), hora: horaDe(t.completed_at) }))
+  type Estrella = { id: string; text: string; company_id: string | null; due_time: string | null; hecha: boolean }
+  const estrellas: Estrella[] = [
+    ...tasks.filter((t) => t.importante && t.due_date === today && t.estado !== 'esperando').map((t) => ({ id: t.id, text: t.text, company_id: t.company_id, due_time: t.due_time ?? null, hecha: false })),
+    ...((estrellaHechaRes.data as Omit<Estrella, 'hecha'>[] | null) ?? []).filter((t) => !esDeSeries(t)).map((t) => ({ ...t, hecha: true })),
+  ].sort((a, b) => Number(a.hecha) - Number(b.hecha) || (a.due_time ?? '99').localeCompare(b.due_time ?? '99'))
+  // 3 lugares: lo ya hecho conserva su lugar (tachado); lo abierto llena el resto.
+  const abiertasEstrella = estrellas.filter((e) => !e.hecha)
+  const hechasEstrella = estrellas.filter((e) => e.hecha)
+  const lugares = Math.max(0, 3 - hechasEstrella.length)
+  const tres = [...abiertasEstrella.slice(0, lugares), ...hechasEstrella].slice(0, 3)
+    .map((e) => ({ id: e.id, text: e.text, empresa: empresaDe(companies, e.company_id), hora: e.due_time ? hm(e.due_time) : null, hecha: e.hecha }))
+  const tresExtra = Math.max(0, abiertasEstrella.length - lugares)
+
   // ── Mail that waits for an answer, each line in its account's language ──
   const idiomaDe = new Map(cuentas.map((c) => [c.id, c.idioma === 'en' ? 'en' : 'es'] as const))
   const now = new Date()
@@ -281,6 +312,9 @@ export async function cargarResumen(today: string = cancunYmd()): Promise<Resume
     calendar_fallo: calendarFallo,
     calendar_error: calendarError,
     prioridades,
+    tres,
+    tres_extra: tresExtra,
+    logrados,
     correos,
     notas: notasOut,
     vencimientos,
