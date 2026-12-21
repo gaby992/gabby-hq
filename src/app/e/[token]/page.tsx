@@ -14,7 +14,9 @@ export default function PaginaEquipo({ params }: { params: { token: string } }) 
   const [vista, setVista] = useState<'tareas' | 'calendario'>('tareas')
   const [ocupado, setOcupado] = useState<string | null>(null)
   const [form, setForm] = useState(false)
-  const [nueva, setNueva] = useState({ titulo: '', descripcion: '', link: '', inicio: '', entrega: '', tipo: 'trabajo' })
+  const [nueva, setNueva] = useState({ titulo: '', descripcion: '', link: '', inicio: '', entrega: '', tipo: 'trabajo', empresa: '' })
+  const [empresas, setEmpresas] = useState<string[]>([])
+  const [aviso, setAviso] = useState('')
   const [guardando, setGuardando] = useState(false)
 
   async function crear(e: React.FormEvent) {
@@ -24,8 +26,10 @@ export default function PaginaEquipo({ params }: { params: { token: string } }) 
     try {
       const res = await fetch(`/api/equipo/${params.token}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion: 'crear', ...nueva }) })
       if (!res.ok) throw new Error((await res.json()).error ?? 'No se pudo guardar')
-      setNueva({ titulo: '', descripcion: '', link: '', inicio: '', entrega: '', tipo: 'trabajo' })
+      const fueAGabby = nueva.tipo === 'gabby'
+      setNueva({ titulo: '', descripcion: '', link: '', inicio: '', entrega: '', tipo: 'trabajo', empresa: '' })
       setForm(false)
+      setAviso(fueAGabby ? '📨 Listo, ya se la pasé a Gabby' : '')
       await cargar()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -42,6 +46,7 @@ export default function PaginaEquipo({ params }: { params: { token: string } }) 
       setNombre(j.nombre)
       setHoy(j.hoy)
       setTareas(j.tareas)
+      setEmpresas(j.empresas ?? [])
       setError('')
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -85,9 +90,10 @@ export default function PaginaEquipo({ params }: { params: { token: string } }) 
 
       {tareas && vista === 'tareas' && (
         <div className="space-y-6">
+          {aviso && <p className="text-sm text-[#7fd1a8]">{aviso}</p>}
           {!form ? (
-            <button onClick={() => setForm(true)} className="px-3 py-2 rounded-lg bg-[#1f1d33] text-[#b5b0ef] text-sm font-medium hover:bg-[#2a2650]">
-              + Agregar una tarea mía
+            <button onClick={() => { setForm(true); setAviso('') }} className="px-3 py-2 rounded-lg bg-[#1f1d33] text-[#b5b0ef] text-sm font-medium hover:bg-[#2a2650]">
+              + Agregar una tarea
             </button>
           ) : (
             <form onSubmit={crear} className="rounded-xl border border-[#2a2a2a] bg-[#161616] p-4 space-y-3">
@@ -103,12 +109,20 @@ export default function PaginaEquipo({ params }: { params: { token: string } }) 
                 </label>
               </div>
               <div className="flex flex-wrap gap-2 text-sm">
-                {([['trabajo', '💼 De trabajo (Gabby la ve)'], ['personal', '🔒 Personal (solo yo)']] as const).map(([v, l]) => (
+                {([['trabajo', '💼 De trabajo (Gabby la ve)'], ['personal', '🔒 Personal (solo yo)'], ['gabby', '📨 Para Gabby (ella la hace)']] as const).map(([v, l]) => (
                   <button type="button" key={v} onClick={() => setNueva({ ...nueva, tipo: v })} className={`px-3 py-1.5 rounded-lg ${nueva.tipo === v ? 'bg-[#7F77DD] text-white' : 'bg-[#1c1c1c] border border-[#2a2a2a] text-[#cfcfcf]'}`}>{l}</button>
                 ))}
               </div>
+              {nueva.tipo === 'gabby' && (
+                <div className="flex flex-wrap gap-2 text-sm">
+                  <span className="text-xs text-[#9a9a9a] self-center">Empresa:</span>
+                  {empresas.map((e) => (
+                    <button type="button" key={e} onClick={() => setNueva({ ...nueva, empresa: e })} className={`px-3 py-1.5 rounded-lg ${nueva.empresa === e ? 'bg-[#7F77DD] text-white' : 'bg-[#1c1c1c] border border-[#2a2a2a] text-[#cfcfcf]'}`}>{e}</button>
+                  ))}
+                </div>
+              )}
               <div className="flex gap-2">
-                <button type="submit" disabled={guardando || !nueva.titulo.trim()} className="px-4 py-2 rounded-lg bg-[#7F77DD] text-white text-sm disabled:opacity-50">{guardando ? 'Guardando…' : 'Guardar'}</button>
+                <button type="submit" disabled={guardando || !nueva.titulo.trim() || (nueva.tipo === 'gabby' && !nueva.empresa)} className="px-4 py-2 rounded-lg bg-[#7F77DD] text-white text-sm disabled:opacity-50">{guardando ? 'Guardando…' : 'Guardar'}</button>
                 <button type="button" onClick={() => setForm(false)} className="px-3 py-2 text-sm text-[#9a9a9a]">Cancelar</button>
               </div>
             </form>
