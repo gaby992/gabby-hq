@@ -347,6 +347,38 @@ export default function ResumenPage() {
         </section>
       </div>
 
+      {/* ── 21 dic 2026: lo que dejó a medias (cada línea de "por dónde iba" con su tarea), pegado a las 3 ── */}
+      <Tarjeta titulo="⏸ Lo dejaste a medias" accion={<Enlace href="/notas">Editar notas</Enlace>}>
+        {datos.notas.length === 0 ? (
+          <p className="text-[13px]" style={{ color: CLARO.textoSuave }}>Nada a medias ✨</p>
+        ) : (
+          <ul>
+            {datos.notas
+              .flatMap((n) => n.lineas.map((l, i) => ({ n, l, clave: `${n.company_id}-${i}` })))
+              .sort((x, y) => Number(x.l.estado === 'hecha') - Number(y.l.estado === 'hecha'))
+              .map(({ n, l, clave }) => {
+                const f = l.tarea?.fecha ? `${Number(l.tarea.fecha.slice(8, 10))}/${l.tarea.fecha.slice(5, 7)}` : ''
+                const chip = {
+                  abierta: { t: f ? `Tarea: ${f}` : 'Tarea sin fecha', c: '#1D9E75' },
+                  vencida: { t: `Vencida: ${f}`, c: '#f87171' },
+                  hecha: { t: '✓ Hecha', c: '#888780' },
+                  sin_tarea: { t: 'Sin tarea', c: '#EF9F27' },
+                }[l.estado]
+                return (
+                  <li key={clave} className="flex items-center gap-3 py-2.5" style={{ borderTop: `1px solid ${CLARO.borde}` }}>
+                    <span className="w-[4.5rem] flex-shrink-0"><Empresa empresa={{ name: n.empresa, color: n.color }} /></span>
+                    <div className={`min-w-0 flex-1 ${l.estado === 'hecha' ? 'opacity-60' : ''}`}>
+                      <p className={`text-[13px] leading-5 ${l.estado === 'hecha' ? 'line-through' : ''}`} style={{ color: CLARO.texto }}>{l.texto}</p>
+                      <p className="text-[11px]" style={{ color: CLARO.textoSuave }}>Nota de {relativeDaysEs(n.updated_at)}</p>
+                    </div>
+                    <span title={l.tarea?.text} className="flex-shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chip.c + '1f', color: chip.c }}>{chip.t}</span>
+                  </li>
+                )
+              })}
+          </ul>
+        )}
+      </Tarjeta>
+
       {/* ── KPIs ── */}
       <div className="grid grid-cols-2 gap-3">
         {kpis.map((k) => (
@@ -356,44 +388,6 @@ export default function ResumenPage() {
           </Link>
         ))}
       </div>
-
-      {/* ── Por dónde iba: la nota completa de cada empresa, justo debajo de los números ── */}
-      <Tarjeta titulo="⏸ Lo dejaste a medias" accion={<Enlace href="/notas">Editar notas</Enlace>}>
-        {datos.notas.length === 0 ? (
-          <p className="text-sm" style={{ color: CLARO.textoApagado }}>Sin notas. Escríbelas en Notas o dile al bot «nota IM: …».</p>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {datos.notas.map((n) => {
-              const color = COMPANY_COLORS[n.color] ?? '#888780'
-              return (
-                <div key={n.company_id} className="rounded-lg px-3 py-2.5" style={{ border: `1px solid ${CLARO.borde}`, borderLeft: `3px solid ${color}` }}>
-                  <p className="text-[12px] font-semibold mb-1" style={{ color }}>
-                    {n.empresa}
-                    <span className="ml-1.5 text-[10px] font-normal" style={{ color: CLARO.textoApagado }}>{relativeDaysEs(n.updated_at)}</span>
-                  </p>
-                  <ul className="space-y-0.5">
-                    {n.lineas.map((l, i) => {
-                      const f = l.tarea?.fecha ? `${Number(l.tarea.fecha.slice(8, 10))}/${l.tarea.fecha.slice(5, 7)}` : ''
-                      const chip = {
-                        abierta: { t: f ? `Tarea: ${f}` : 'Tarea sin fecha', c: '#1D9E75' },
-                        vencida: { t: `Vencida: ${f}`, c: '#f87171' },
-                        hecha: { t: '✓ Hecha', c: '#888780' },
-                        sin_tarea: { t: 'Sin tarea', c: '#EF9F27' },
-                      }[l.estado]
-                      return (
-                        <li key={i} className="flex items-start gap-2 text-[13px] leading-5 py-0.5" style={{ color: CLARO.texto }}>
-                          <span className={`min-w-0 flex-1 ${l.estado === 'hecha' ? 'line-through opacity-60' : ''}`}>• {l.texto}</span>
-                          <span title={l.tarea?.text} className="flex-shrink-0 rounded-md px-1.5 text-[10px] font-semibold" style={{ backgroundColor: chip.c + '1f', color: chip.c }}>{chip.t}</span>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </Tarjeta>
 
       {/* ── Fase 16: Hoy te toca — los bloques del día con lo que cae en cada uno ── */}
       {datos.bloques_hoy.length > 0 && (
