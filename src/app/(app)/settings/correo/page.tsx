@@ -250,6 +250,9 @@ function TarjetaCuenta({ cuenta, onSaved, onError, onAviso }: { cuenta: CuentaCo
           </select>
           <span className="text-xs text-[#888888]">{cuenta.conexion?.email ?? 'sin conexión'}</span>
           {!cuenta.conexion?.usa_gmail && <span className="text-xs text-amber-400">📧 Correo está apagado en Conexiones</span>}
+          {cuenta.conexion?.usa_gmail && !cuenta.conexion?.activa && (
+            <Link href="/settings/conexiones" className="text-xs text-red-400 hover:underline">⚠️ Google desconectado: no se está leyendo. Reconectar</Link>
+          )}
         </div>
         <div className="flex items-center gap-3 text-xs">
           <label className="flex items-center gap-1.5 text-[#888888] cursor-pointer">
