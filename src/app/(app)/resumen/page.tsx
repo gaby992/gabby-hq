@@ -124,6 +124,25 @@ export default function ResumenPage() {
   }
 
   /** Ajuste 16b: tick / untick an agenda line that is not a task (it stays in Google Calendar as is). */
+  /** ✓ on a "Lo dejaste a medias" line. */
+  async function cerrarLinea(clave: string, companyId: string, l: Resumen['notas'][number]['lineas'][number]) {
+    const abierta = l.estado === 'abierta' || l.estado === 'vencida'
+    ocupar(clave, true)
+    setMensaje(null)
+    setError(null)
+    try {
+      const res = await fetch('/api/hoy', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion: 'cerrar_linea', company_id: companyId, linea: l.texto, task_id: abierta ? l.tarea?.id : undefined, ya_hecha: l.estado === 'hecha' }) })
+      const json = await res.json().catch(() => null)
+      if (!res.ok) throw new Error(json?.error ?? `HTTP ${res.status}`)
+      setMensaje(json?.texto ?? 'Hecho 👏')
+      await cargar()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      ocupar(clave, false)
+    }
+  }
+
   async function marcarHecho(it: ItemAgenda) {
     const clave = `${it.tipo}:${it.id}`
     const hecho = !it.hecho
@@ -366,10 +385,19 @@ export default function ResumenPage() {
                 }[l.estado]
                 return (
                   <li key={clave} className="flex items-center gap-3 py-2.5" style={{ borderTop: `1px solid ${CLARO.borde}` }}>
+                    <button
+                      onClick={() => void cerrarLinea(clave, n.company_id, l)}
+                      disabled={ocupadas.has(clave)}
+                      title={l.estado === 'hecha' ? 'Quitar de la lista' : l.tarea ? 'Ya lo terminé (cierra también su tarea)' : 'Ya lo terminé'}
+                      className="flex-shrink-0 w-[18px] h-[18px] rounded-[5px] border-2 text-[11px] leading-[14px] text-white transition-colors disabled:opacity-40 hover:bg-[#262626]"
+                      style={{ borderColor: l.estado === 'hecha' || ocupadas.has(clave) ? '#1D9E75' : '#555555', backgroundColor: l.estado === 'hecha' || ocupadas.has(clave) ? '#1D9E75' : 'transparent' }}
+                    >
+                      {l.estado === 'hecha' ? '✓' : ''}
+                    </button>
                     <span className="w-[4.5rem] flex-shrink-0"><Empresa empresa={{ name: n.empresa, color: n.color }} /></span>
                     <div className={`min-w-0 flex-1 ${l.estado === 'hecha' ? 'opacity-60' : ''}`}>
                       <p className={`text-[13px] leading-5 ${l.estado === 'hecha' ? 'line-through' : ''}`} style={{ color: CLARO.texto }}>{l.texto}</p>
-                      <p className="text-[11px]" style={{ color: CLARO.textoSuave }}>Nota de {relativeDaysEs(n.updated_at)}</p>
+                      <p className="text-[11px]" style={{ color: CLARO.textoSuave }}>Nota de {relativeDaysEs(n.updated_at)}{l.tarea ? ` · tarea: ${l.tarea.text}` : ''}</p>
                     </div>
                     <span title={l.tarea?.text} className="flex-shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: chip.c + '1f', color: chip.c }}>{chip.t}</span>
                   </li>

@@ -489,6 +489,12 @@ ok('¿qué cerré ayer? → pregunta libre', parse('¿qué cerré ayer?').kind =
   const av = corregirFechas(acc, 'el viernes 14 tenemos que tener todo', hoy)
   ok('16c: corrige solo la fecha equivocada y avisa', acc[0].fecha === '2026-11-13' && acc[1].fecha === '2026-11-12' && av.length === 1 && /viernes es 13/.test(av[0]), JSON.stringify({ acc, av }))
 
+  {
+    const src = (await import('node:fs')).readFileSync('src/lib/notas.ts', 'utf8')
+    const cuerpo = src.slice(src.indexOf('export function sinLinea'), src.indexOf('/**', src.indexOf('export function sinLinea'))).replace('export ', '').replace('(nota: string, linea: string): string | null', '(nota, linea)')
+    const sinLinea = new Function(`${cuerpo}; return sinLinea`)()
+    if (sinLinea('a\n  b \nc', 'b') !== 'a\nc' || sinLinea('a', 'a') !== '' || sinLinea('a\nb', 'z') !== null || sinLinea('a\na', 'a') !== 'a') throw new Error('sinLinea')
+  }
   const { buscarParecida, nombresDistintos, tareaDeLinea } = await import('@/lib/asistente/similitud')
   {
     const im = [{ text: '- paypal statements Mar and Apr' }, { text: 'Shift reporte google ads y SEO' }, { text: 'Revisar si Shift respondió sobre los blogs y posts de GBP enviados el 19 de noviembre; si no, darles seguimiento' }, { text: 'QB IM: octubre y noviembre' }]

@@ -7,6 +7,7 @@ import { correosRecientes } from '@/lib/correo/pendientes'
 import { cargarCuentas } from '@/lib/correo/cuentas'
 import { listarPagos } from '@/lib/asistente/pagos'
 import { mensajeError } from '@/lib/errores'
+import { quitarLineaNota } from '@/lib/notas'
 import type { Company, NotaEmpresa, RadarItem, Task } from '@/types'
 
 // Fase 9: the board at /hoy. GET is everything the page shows (tasks with
@@ -81,6 +82,24 @@ export async function POST(request: Request) {
       // "listo": done = true, the Calendar event goes, same wording as the bot.
       const texto = await ejecutarAccion({ accion: 'listo' }, [taskId])
       return NextResponse.json({ ok: true, texto })
+    }
+    if (accion === 'cerrar_linea') {
+      // 21 dic 2026: ✓ on "Lo dejaste a medias": closes its task (or leaves a done one, so it counts in Logrado hoy) and takes the line out of the note.
+      const companyId = typeof b.company_id === 'string' ? b.company_id : ''
+      const linea = typeof b.linea === 'string' ? b.linea.trim().slice(0, 1000) : ''
+      const taskId = typeof b.task_id === 'string' ? b.task_id : ''
+      if (!companyId || !linea) return NextResponse.json({ error: 'company_id y linea requeridos' }, { status: 400 })
+      const db = createServerClient()
+      if (!(await quitarLineaNota(companyId, linea, db))) return NextResponse.json({ error: 'Esa línea ya no está en la nota. Recarga la página.' }, { status: 409 })
+      if (taskId) await ejecutarAccion({ accion: 'listo' }, [taskId])
+      else if (b.ya_hecha !== true) {
+        const { data: t, error } = await db.from('tasks').insert({ text: linea, priority: 'normal', importante: false, done: false, company_id: companyId }).select('id').single<{ id: string }>()
+        if (error) throw new Error(`Supabase tasks: ${error.message}`)
+        // Insert open, then close: the trigger stamps completed_at on the change.
+        const { error: e2 } = await db.from('tasks').update({ done: true }).eq('id', t.id)
+        if (e2) throw new Error(`Supabase tasks: ${e2.message}`)
+      }
+      return NextResponse.json({ ok: true, texto: `✓ Cerrado: ${linea}` })
     }
     if (accion === 'fecha') {
       // Fase 9b: a task dragged to a day in the calendar. Same edit the bot runs for "paypal para el viernes": the hour stays.

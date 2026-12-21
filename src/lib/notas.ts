@@ -72,6 +72,32 @@ export async function deleteNota(companyId: string, client: SupabaseClient = sup
   return client.from('notas_empresa').delete().eq('company_id', companyId)
 }
 
+/** The note without that line (first match, trimmed); null when the line is not there. */
+export function sinLinea(nota: string, linea: string): string | null {
+  const ls = nota.split('\n')
+  const i = ls.findIndex((l) => l.trim() === linea.trim())
+  if (i < 0) return null
+  ls.splice(i, 1)
+  return ls.join('\n').trim()
+}
+
+/**
+ * 21 dic 2026: ticking a line of "Lo dejaste a medias" takes it out of the note.
+ * The full note goes to notas_historial first, and updated_at stays as it was:
+ * closing one line does not make the others new.
+ */
+export async function quitarLineaNota(companyId: string, linea: string, client: SupabaseClient): Promise<boolean> {
+  const viva = await notaViva(companyId, client)
+  const resto = viva ? sinLinea(viva.nota, linea) : null
+  if (!viva || resto === null) return false
+  await archivar(viva, client)
+  const { error } = resto
+    ? await client.from('notas_empresa').update({ nota: resto }).eq('company_id', companyId)
+    : await client.from('notas_empresa').delete().eq('company_id', companyId)
+  if (error) throw new Error(`Supabase notas_empresa: ${error.message}`)
+  return true
+}
+
 /** The "archivar" button on an old note: same as deleting it — it lives on in notas_historial. */
 export async function archivarNota(companyId: string, client: SupabaseClient = supabase) {
   return deleteNota(companyId, client)
