@@ -101,7 +101,8 @@ export function chatsDeAlerta(cuenta: Pick<CuentaCorreo, 'chat_id_alertas'> & Pa
 export async function enviarAlerta(c: Correo, cuenta: CuentaCorreo): Promise<boolean> {
   const todos = chatsDeAlerta(cuenta)
   // Pausa (21 dic): a Gabby no le llega nada; el canal de Chelsea sigue.
-  const chats = ALERTAS_TELEGRAM_PAUSADAS ? todos.filter((ch) => ch === chelseaChatId()) : todos
+  // Los VIP (lista 🔔 Alerta de la cuenta) sí le llegan: lo pidió el mismo día.
+  const chats = ALERTAS_TELEGRAM_PAUSADAS && c.vip !== true ? todos.filter((ch) => ch === chelseaChatId()) : todos
   if (ALERTAS_TELEGRAM_PAUSADAS && chats.length === 0 && todos.length > 0) {
     // Se da por avisado para que no lleguen todos juntos el día que se reactive.
     const { error } = await createServerClient().from('correos').update({ alertado: true }).eq('id', c.id)
