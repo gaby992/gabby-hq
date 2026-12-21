@@ -202,3 +202,21 @@ export function nombradaEn(titulo: string, mensaje: string): boolean {
   if (msg.includes(normalizar(titulo))) return true
   return palabrasClave(titulo).some((k) => claveEn(k, mensaje))
 }
+
+/**
+ * 21 dic 2026: the task a "por dónde iba" line talks about. Stricter than
+ * buscarParecida (one shared word is not enough): two specific words in
+ * common, or a clearly similar title. `tareas` must already be of the same company.
+ */
+export function tareaDeLinea<T extends { text: string }>(linea: string, tareas: T[]): T | null {
+  const claves = Array.from(new Set(tokens(linea).filter((w) => w.length >= 4 && !GENERICAS.has(w))))
+  let mejor: { t: T; n: number; s: number } | null = null
+  for (const t of tareas) {
+    const ts = new Set(tokens(t.text))
+    const n = claves.filter((k) => ts.has(k)).length
+    const s = similitud(linea, t.text)
+    if (n < 2 && s < UMBRAL_SIMILITUD) continue
+    if (!mejor || n > mejor.n || (n === mejor.n && s > mejor.s)) mejor = { t, n, s }
+  }
+  return mejor?.t ?? null
+}

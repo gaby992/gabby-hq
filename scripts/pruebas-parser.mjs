@@ -489,7 +489,19 @@ ok('¿qué cerré ayer? → pregunta libre', parse('¿qué cerré ayer?').kind =
   const av = corregirFechas(acc, 'el viernes 14 tenemos que tener todo', hoy)
   ok('16c: corrige solo la fecha equivocada y avisa', acc[0].fecha === '2026-11-13' && acc[1].fecha === '2026-11-12' && av.length === 1 && /viernes es 13/.test(av[0]), JSON.stringify({ acc, av }))
 
-  const { buscarParecida, nombresDistintos } = await import('@/lib/asistente/similitud')
+  const { buscarParecida, nombresDistintos, tareaDeLinea } = await import('@/lib/asistente/similitud')
+  {
+    const im = [{ text: '- paypal statements Mar and Apr' }, { text: 'Shift reporte google ads y SEO' }, { text: 'Revisar si Shift respondió sobre los blogs y posts de GBP enviados el 19 de noviembre; si no, darles seguimiento' }, { text: 'QB IM: octubre y noviembre' }]
+    const pd = [{ text: 'QB PD: cerrar octubre 2026' }, { text: 'Actualizar el archivo de Expenses v2 (junto con Stripe)' }, { text: 'Revisar el hosting de PD y el billing de WP Engine' }]
+    const casos = [
+      ['Jue 19 nov: enviados los blogs y posts de GBP de Shift al equipo de Shift para revisión — pendiente su respuesta', im, im[2]],
+      ['estoy terminando de montar todos los statements personales', im, null],
+      ['tengo el cashflow de IM, falta crear los otros cashflow para luego hacer una sola vista', im, null],
+      ['falta actualizar el archivo de expenses v2', pd, pd[1]],
+      ['Mar 24 nov: revisar el hosting de PD y el billing de WP Engine', pd, pd[2]],
+    ]
+    for (const [l, ts, esp] of casos) if (tareaDeLinea(l, ts) !== esp) throw new Error(`tareaDeLinea: «${l}» → ${tareaDeLinea(l, ts)?.text ?? 'null'}`)
+  }
   const abiertas = [{ id: '1', text: 'Shift Google Ads y SEO' }, { id: '2', text: 'Terminar QuickBooks de IM' }, { id: '3', text: 'Marketing Team' }]
   ok('16c: "Trabajar Google Ads PTHO" NO es «Shift Google Ads y SEO»', buscarParecida('Trabajar Google Ads PTHO', abiertas) === null, JSON.stringify(buscarParecida('Trabajar Google Ads PTHO', abiertas)))
   ok('16c: "Trabajar Google Ads" a secas tampoco se pega a Shift', buscarParecida('Trabajar Google Ads', abiertas) === null)

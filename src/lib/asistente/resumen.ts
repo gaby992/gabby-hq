@@ -16,6 +16,7 @@ import { explicarErrorGoogle, googleConfigurado } from '@/lib/google/oauth'
 import { mensajeError } from '@/lib/errores'
 import { cancunDayBounds, cancunYmd, formatDiaLargoEs } from './cancun'
 import { esDeSeries } from '@/lib/horizonte'
+import { tareaDeLinea } from './similitud'
 import { cargarConfig } from './config'
 import { cargarPanorama, type Panorama } from './narracion'
 import { listarPagos } from './pagos'
@@ -57,6 +58,13 @@ export interface CorreoResumen extends CorreoLite {
   idioma: 'es' | 'en'
 }
 
+/** Una línea de "por dónde iba" con la tarea a la que se refiere. */
+export interface LineaNota {
+  texto: string
+  estado: 'abierta' | 'vencida' | 'hecha' | 'sin_tarea'
+  tarea: { id: string; text: string; fecha: string | null } | null
+}
+
 export interface Resumen {
   today: string
   fecha_larga: string
@@ -76,7 +84,7 @@ export interface Resumen {
   /** Lo que terminó hoy (sin series ni tareas del equipo), lo más reciente primero. */
   logrados: { id: string; text: string; empresa: { name: string; color: string } | null; hora: string }[]
   correos: CorreoResumen[]
-  notas: { company_id: string; empresa: string; color: string; nota: string; updated_at: string }[]
+  notas: { company_id: string; empresa: string; color: string; nota: string; updated_at: string; lineas: LineaNota[] }[]
   /** Fase 14: lo que vence en los próximos 45 días (contratos, pólizas, identificaciones). */
   vencimientos: ChipVencimiento[]
   /** Fase 16: los bloques de hoy con lo que cae en cada uno. Vacío sin plantilla. */
@@ -285,14 +293,24 @@ export async function cargarResumen(today: string = cancunYmd()): Promise<Resume
     return { ...c, quien: quienCorto(c), hace: haceCuanto(c.recibido_en, now, idioma), idioma }
   })
 
-  // ── Notes, in company order ──
+  // ── Notes, in company order; each line with the task it talks about ──
+  const { data: hechasRecientes, error: errHechas } = await db.from('tasks').select('id, text, company_id, completed_at').eq('done', true).gte('completed_at', new Date(Date.now() - 60 * 86_400_000).toISOString()).limit(500)
+  if (errHechas) console.error(`[resumen] hechas recientes: ${errHechas.message}`)
+  const lineasDe = (n: NotaEmpresa): LineaNota[] =>
+    n.nota.split('\n').map((l) => l.trim()).filter(Boolean).map((texto) => {
+      const t = tareaDeLinea(texto, tasks.filter((x) => x.company_id === n.company_id))
+      if (t) return { texto, estado: t.due_date && t.due_date < today ? 'vencida' : 'abierta', tarea: { id: t.id, text: t.text, fecha: t.due_date ?? null } }
+      const h = tareaDeLinea(texto, ((hechasRecientes as { id: string; text: string; company_id: string | null; completed_at: string }[] | null) ?? []).filter((x) => x.company_id === n.company_id && x.completed_at >= n.updated_at))
+      if (h) return { texto, estado: 'hecha', tarea: { id: h.id, text: h.text, fecha: null } }
+      return { texto, estado: 'sin_tarea', tarea: null }
+    })
   const orden = new Map(companies.map((c, i) => [c.id, i]))
   const notasOut = (notas as NotaEmpresa[])
     .filter((n) => n.nota.trim().length > 0)
     .sort((a, b) => (orden.get(a.company_id) ?? 99) - (orden.get(b.company_id) ?? 99))
     .map((n) => {
       const c = companies.find((x) => x.id === n.company_id)
-      return { company_id: n.company_id, empresa: c?.name.trim() ?? '(empresa borrada)', color: c?.color ?? 'gray', nota: n.nota, updated_at: n.updated_at }
+      return { company_id: n.company_id, empresa: c?.name.trim() ?? '(empresa borrada)', color: c?.color ?? 'gray', nota: n.nota, updated_at: n.updated_at, lineas: lineasDe(n) }
     })
 
   const conexiones = ((conexionesRes.data as { email: string; activa: boolean; usa_calendar: boolean | null; usa_gmail: boolean | null }[] | null) ?? []).map((c) => ({

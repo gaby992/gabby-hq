@@ -358,14 +358,13 @@ export default function ResumenPage() {
       </div>
 
       {/* ── Por dónde iba: la nota completa de cada empresa, justo debajo de los números ── */}
-      <Tarjeta titulo="📝 Por dónde iba" accion={<Enlace href="/notas">Editar notas</Enlace>}>
+      <Tarjeta titulo="⏸ Lo dejaste a medias" accion={<Enlace href="/notas">Editar notas</Enlace>}>
         {datos.notas.length === 0 ? (
           <p className="text-sm" style={{ color: CLARO.textoApagado }}>Sin notas. Escríbelas en Notas o dile al bot «nota IM: …».</p>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {datos.notas.map((n) => {
               const color = COMPANY_COLORS[n.color] ?? '#888780'
-              const lineas = n.nota.split('\n').map((l) => l.trim()).filter(Boolean)
               return (
                 <div key={n.company_id} className="rounded-lg px-3 py-2.5" style={{ border: `1px solid ${CLARO.borde}`, borderLeft: `3px solid ${color}` }}>
                   <p className="text-[12px] font-semibold mb-1" style={{ color }}>
@@ -373,9 +372,21 @@ export default function ResumenPage() {
                     <span className="ml-1.5 text-[10px] font-normal" style={{ color: CLARO.textoApagado }}>{relativeDaysEs(n.updated_at)}</span>
                   </p>
                   <ul className="space-y-0.5">
-                    {lineas.map((l, i) => (
-                      <li key={i} className="text-[13px] leading-5" style={{ color: CLARO.texto }}>• {l}</li>
-                    ))}
+                    {n.lineas.map((l, i) => {
+                      const f = l.tarea?.fecha ? `${Number(l.tarea.fecha.slice(8, 10))}/${l.tarea.fecha.slice(5, 7)}` : ''
+                      const chip = {
+                        abierta: { t: f ? `Tarea: ${f}` : 'Tarea sin fecha', c: '#1D9E75' },
+                        vencida: { t: `Vencida: ${f}`, c: '#f87171' },
+                        hecha: { t: '✓ Hecha', c: '#888780' },
+                        sin_tarea: { t: 'Sin tarea', c: '#EF9F27' },
+                      }[l.estado]
+                      return (
+                        <li key={i} className="flex items-start gap-2 text-[13px] leading-5 py-0.5" style={{ color: CLARO.texto }}>
+                          <span className={`min-w-0 flex-1 ${l.estado === 'hecha' ? 'line-through opacity-60' : ''}`}>• {l.texto}</span>
+                          <span title={l.tarea?.text} className="flex-shrink-0 rounded-md px-1.5 text-[10px] font-semibold" style={{ backgroundColor: chip.c + '1f', color: chip.c }}>{chip.t}</span>
+                        </li>
+                      )
+                    })}
                   </ul>
                 </div>
               )
