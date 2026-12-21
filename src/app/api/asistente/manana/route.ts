@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { ALERTAS_TELEGRAM_PAUSADAS } from '@/lib/asistente/pausa'
 import { isCronAuthorized } from '@/lib/asistente/cron-auth'
 import { ejecutarAlarma } from '@/lib/asistente/alarmas'
 import { enviarResumenChelsea } from '@/lib/asistente/canal-chelsea'
@@ -33,6 +34,10 @@ export async function GET(request: Request) {
   }
 
   try {
+    if (ALERTAS_TELEGRAM_PAUSADAS && !test) {
+      console.log('[alarma-manana] pausada (alertas de Telegram en pausa)')
+      return NextResponse.json({ ok: true, pausada: true })
+    }
     const r = await ejecutarAlarma('manana', { test })
     return NextResponse.json({ ok: true, ...r, test })
   } catch (err) {

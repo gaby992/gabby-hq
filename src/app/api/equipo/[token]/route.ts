@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { ALERTAS_TELEGRAM_PAUSADAS } from '@/lib/asistente/pausa'
 import { createServerClient } from '@/lib/supabase-server'
 import { miembroDe, miembroPorToken, tareasDe } from '@/lib/equipo'
 import { sincronizarTarea } from '@/lib/google/sync'
@@ -54,7 +55,7 @@ export async function POST(request: Request, { params }: { params: { token: stri
         if (eg) throw new Error(eg.message)
         await sincronizarTarea(nuevaT.id).catch(() => null)
         const fecha = ymd(b.entrega)
-        for (const chat of allowedChatIds()) {
+        for (const chat of ALERTAS_TELEGRAM_PAUSADAS ? [] : allowedChatIds()) {
           await sendTelegram(chat, `📨 <b>${escapeHtml(m.nombre)}</b> te pasó una tarea (${escapeHtml(c.name)}): ${escapeHtml(titulo)}${fecha ? ` · para el ${fecha}` : ''}`, { html: true, tag: 'equipo-para-gabby' }).catch(() => null)
         }
         return NextResponse.json({ ok: true, paraGabby: true })
@@ -84,7 +85,7 @@ export async function POST(request: Request, { params }: { params: { token: stri
     const { error: e2 } = await db.from('tasks').update({ done: accion === 'terminar' }).eq('id', id)
     if (e2) throw new Error(e2.message)
     await sincronizarTarea(id).catch(() => null)
-    if (accion === 'terminar' && !t.done && !/\(personal\)/i.test(t.esperando_a ?? '')) {
+    if (!ALERTAS_TELEGRAM_PAUSADAS && accion === 'terminar' && !t.done && !/\(personal\)/i.test(t.esperando_a ?? '')) {
       for (const chat of allowedChatIds()) {
         await sendTelegram(chat, `✅ <b>${escapeHtml(m.nombre)}</b> terminó: ${escapeHtml(t.text)}`, { html: true, tag: 'equipo-terminada' }).catch(() => null)
       }

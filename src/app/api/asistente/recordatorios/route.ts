@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { ALERTAS_TELEGRAM_PAUSADAS } from '@/lib/asistente/pausa'
 import { isCronAuthorized } from '@/lib/asistente/cron-auth'
 import { enviarRecordatoriosVencidos } from '@/lib/asistente/recordatorios'
 import { mensajeError } from '@/lib/errores'
@@ -16,6 +17,7 @@ export async function GET(request: Request) {
   if (!isCronAuthorized(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
+  if (ALERTAS_TELEGRAM_PAUSADAS) return NextResponse.json({ ok: true, pausada: true })
   try {
     const r = await enviarRecordatoriosVencidos()
     if (r.vencidos > 0) console.log(`[recordatorios] vencidos ${r.vencidos} · enviados ${r.enviados} · fallidos ${r.fallidos}`)

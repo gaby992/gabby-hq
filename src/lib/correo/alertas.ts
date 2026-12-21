@@ -17,6 +17,7 @@
 import { createServerClient } from '@/lib/supabase-server'
 import { CORREO_URGENCIA_EMOJI, type Correo, type CorreoAccion, type CuentaCorreo, type IdiomaCorreo } from '@/types'
 import { textos } from './idioma'
+import { ALERTAS_TELEGRAM_PAUSADAS } from '@/lib/asistente/pausa'
 import { allowedChatIds, chelseaChatId, editMessageText, escapeHtml, inlineKeyboard, sendPhoto, sendTelegram, type InlineButton } from '@/lib/asistente/telegram'
 import { mensajeError } from '@/lib/errores'
 import { remitenteCorto } from './decisiones'
@@ -98,7 +99,15 @@ export function chatsDeAlerta(cuenta: Pick<CuentaCorreo, 'chat_id_alertas'> & Pa
 
 /** Sends the alert and records where it went (so a decision or "Respondido" can edit it). */
 export async function enviarAlerta(c: Correo, cuenta: CuentaCorreo): Promise<boolean> {
-  const chats = chatsDeAlerta(cuenta)
+  const todos = chatsDeAlerta(cuenta)
+  // Pausa (21 dic): a Gabby no le llega nada; el canal de Chelsea sigue.
+  const chats = ALERTAS_TELEGRAM_PAUSADAS ? todos.filter((ch) => ch === chelseaChatId()) : todos
+  if (ALERTAS_TELEGRAM_PAUSADAS && chats.length === 0 && todos.length > 0) {
+    // Se da por avisado para que no lleguen todos juntos el día que se reactive.
+    const { error } = await createServerClient().from('correos').update({ alertado: true }).eq('id', c.id)
+    if (error) console.error(`[correo] marcar alertado (pausa): ${error.message}`)
+    return true
+  }
   if (chats.length === 0) {
     console.warn(`[correo] sin chat para alertar «${c.asunto}» (${cuenta.nombre})`)
     return false

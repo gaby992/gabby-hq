@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { ALERTAS_TELEGRAM_PAUSADAS } from '@/lib/asistente/pausa'
 import { isCronAuthorized } from '@/lib/asistente/cron-auth'
 import { ejecutarAlarma } from '@/lib/asistente/alarmas'
 import { mensajeError } from '@/lib/errores'
@@ -20,6 +21,10 @@ export async function GET(request: Request) {
   console.log(`[alarma-tarde] inicio (${test ? 'manual' : 'cron'})`)
 
   try {
+    if (ALERTAS_TELEGRAM_PAUSADAS && !test) {
+      console.log('[alarma-tarde] pausada (alertas de Telegram en pausa)')
+      return NextResponse.json({ ok: true, pausada: true })
+    }
     const r = await ejecutarAlarma('tarde', { test })
     return NextResponse.json({ ok: true, ...r, test })
   } catch (err) {
