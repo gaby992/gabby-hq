@@ -57,6 +57,45 @@ const prioridad = (v: unknown): Priority | undefined => (v === 'urgente' || v ==
 
 const plano = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
 
+/** Repeating Calendar alarms (monthly on a day, or weekly); one result line each. */
+async function crearAlarmasRepetidas(lista: Args[]): Promise<string[]> {
+  const lineas: string[] = []
+  for (const x of lista) {
+    const titulo = str(x.titulo)
+    try {
+      const e = await empresaDe(str(x.empresa))
+      if (!titulo || !e) throw new Error('falta el título o la empresa')
+      const desde = ymd(x.desde) ?? addDays(cancunYmd(), 1)
+      const hora = hhmm(x.hora) ?? '09:00'
+      const dias = Array.isArray(x.dias_semana) ? (x.dias_semana as DiaSemana[]).filter((d) => ['LU', 'MA', 'MI', 'JU', 'VI', 'SA', 'DO'].includes(d)) : []
+      const dia = typeof x.dia_del_mes === 'number' ? Math.round(x.dia_del_mes) : null
+      if ((dia === null) === (dias.length === 0)) throw new Error('dime dia_del_mes o dias_semana (uno de los dos)')
+      if (dia !== null && (dia < 3 || dia > 28)) throw new Error('dia_del_mes va del 3 al 28')
+      const repetir: Repeticion = dia !== null ? { cada: 'mes', dia_habil: dia } : { cada: 'semana', dias }
+      const fecha = dia !== null ? proximoDiaHabil(dia, desde) : primeraFechaEn(desde, dias)
+      const clave = [plano(e.name), plano(titulo), dia ?? dias.join('')].join('|')
+      const id = `ghqr${createHash('sha256').update(clave).digest('hex').slice(0, 32)}`
+      const r = await guardarEventoRepetido(id, { titulo: `⏰ ${e.name.trim()} · ${titulo.slice(0, 200)}`, fecha, hora, duracion_min: 15, nota: str(x.nota)?.slice(0, 1000) ?? null, repetir, aviso_min: 0 })
+      lineas.push(`✅ [${id}] ${titulo} · ${dia !== null ? `cada mes, día ${dia}` : `cada semana, ${dias.join(' y ')}`} ${hora} · primera: ${diaSemanaDe(fecha)} ${fecha} · ${r}`)
+    } catch (err) {
+      lineas.push(`⚠️ ${titulo ?? '(sin título)'}: ${mensajeError(err)}`)
+    }
+  }
+  return lineas
+}
+
+/**
+ * "repetir: mes 13" / "repetir: semana LU,JU" on the first line of a task's
+ * descripcion turns it into a repeating alarm (Claude chats keep the old tool
+ * list for a while, so crear_tareas must be able to do it too).
+ */
+export function leerRepetir(descripcion: string | undefined): { dia_del_mes?: number; dias_semana?: string[]; nota: string } | null {
+  const m = descripcion?.match(/^\s*repetir:\s*(?:mes\s+(\d{1,2})|semana\s+((?:LU|MA|MI|JU|VI|SA|DO)(?:\s*,\s*(?:LU|MA|MI|JU|VI|SA|DO))*))\s*(?:\n([\s\S]*))?$/i)
+  if (!m) return null
+  const nota = (m[3] ?? '').trim()
+  return m[1] ? { dia_del_mes: Number(m[1]), nota } : { dias_semana: m[2].toUpperCase().split(/\s*,\s*/), nota }
+}
+
 async function empresaDe(nombre: string | undefined): Promise<{ id: string; name: string } | null> {
   if (!nombre) return null
   const empresas = await cargarEmpresas()
@@ -223,7 +262,7 @@ export const HERRAMIENTAS: Herramienta[] = [
   },
   {
     name: 'crear_tareas',
-    description: 'Crea una o varias tareas en GabbyHQ. Cada una debe llevar empresa y, si Gabby dio una, su fecha exacta. Una tarea con fecha aparece ese día en su lista y en su bloque. Si además lleva HORA puntual, se crea sola su cita en Google Calendar (sin hora, nunca va al calendario). No inventes fechas, tiempos ni tareas que ella no dijo.',
+    description: 'Crea una o varias tareas en GabbyHQ. Cada una debe llevar empresa y, si Gabby dio una, su fecha exacta. Una tarea con fecha aparece ese día en su lista y en su bloque. Si además lleva HORA puntual, se crea sola su cita en Google Calendar (sin hora, nunca va al calendario). No inventes fechas, tiempos ni tareas que ella no dijo. Una alarma que se REPITE (sin tarea, solo Calendar) se hace con alarma_repetida, o aquí con la primera línea de descripcion "repetir: mes 13" o "repetir: semana LU,JU" y el detalle debajo.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -274,6 +313,11 @@ export const HERRAMIENTAS: Herramienta[] = [
         const fija = asig?.fija === true || t.fija === true
         if (!titulo) {
           out.push('⚠️ una tarea sin título no se creó')
+          continue
+        }
+        const rep = miembro ? null : leerRepetir(str(t.descripcion))
+        if (rep) {
+          out.push(...(await crearAlarmasRepetidas([{ titulo, empresa: t.empresa, hora: t.hora, desde: t.fecha, ...rep }])))
           continue
         }
         try {
@@ -639,29 +683,7 @@ export const HERRAMIENTAS: Herramienta[] = [
       }
       const lista = Array.isArray(a.alarmas) ? (a.alarmas as Args[]) : []
       if (lista.length === 0) throw new Error('dime qué alarmas creo')
-      const lineas: string[] = []
-      for (const x of lista) {
-        const titulo = str(x.titulo)
-        try {
-          const e = await empresaDe(str(x.empresa))
-          if (!titulo || !e) throw new Error('falta el título o la empresa')
-          const desde = ymd(x.desde) ?? addDays(cancunYmd(), 1)
-          const hora = hhmm(x.hora) ?? '09:00'
-          const dias = Array.isArray(x.dias_semana) ? (x.dias_semana as DiaSemana[]).filter((d) => ['LU', 'MA', 'MI', 'JU', 'VI', 'SA', 'DO'].includes(d)) : []
-          const dia = typeof x.dia_del_mes === 'number' ? Math.round(x.dia_del_mes) : null
-          if ((dia === null) === (dias.length === 0)) throw new Error('dime dia_del_mes o dias_semana (uno de los dos)')
-          if (dia !== null && (dia < 3 || dia > 28)) throw new Error('dia_del_mes va del 3 al 28')
-          const repetir: Repeticion = dia !== null ? { cada: 'mes', dia_habil: dia } : { cada: 'semana', dias }
-          const fecha = dia !== null ? proximoDiaHabil(dia, desde) : primeraFechaEn(desde, dias)
-          const clave = [plano(e.name), plano(titulo), dia ?? dias.join('')].join('|')
-          const id = `ghqr${createHash('sha256').update(clave).digest('hex').slice(0, 32)}`
-          const r = await guardarEventoRepetido(id, { titulo: `⏰ ${e.name.trim()} · ${titulo.slice(0, 200)}`, fecha, hora, duracion_min: 15, nota: str(x.nota)?.slice(0, 1000) ?? null, repetir, aviso_min: 0 })
-          lineas.push(`✅ [${id}] ${titulo} · ${dia !== null ? `cada mes, día ${dia}` : `cada semana, ${dias.join(' y ')}`} ${hora} · primera: ${diaSemanaDe(fecha)} ${fecha} · ${r}`)
-        } catch (err) {
-          lineas.push(`⚠️ ${titulo ?? '(sin título)'}: ${mensajeError(err)}`)
-        }
-      }
-      return lineas.join('\n')
+      return (await crearAlarmasRepetidas(lista)).join('\n')
     },
   },
   {

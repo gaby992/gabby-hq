@@ -201,6 +201,11 @@ ok('¿qué cerré ayer? → pregunta libre', parse('¿qué cerré ayer?').kind =
   ok('12b: repeticion rechaza basura', repeticion('x') === undefined && repeticion({ cada: 'nunca' }) === undefined)
   ok('12b: rrule semanal hasta', rrule({ cada: 'semana', dias: ['JU'], hasta: '2026-12-01' }, '2026-11-12') === 'RRULE:FREQ=WEEKLY;BYDAY=TH;UNTIL=20261202T045959Z', rrule({ cada: 'semana', dias: ['JU'], hasta: '2026-12-01' }, '2026-11-12'))
   ok('12b: rrule 8 veces', rrule({ cada: 'semana', dias: ['SA'], veces: 8 }, '2026-11-14') === 'RRULE:FREQ=WEEKLY;BYDAY=SA;COUNT=8')
+  {
+    const { leerRepetir } = await import('@/lib/mcp')
+    const a = leerRepetir('repetir: mes 13\nSale de IM'), b = leerRepetir('repetir: semana lu, ju')
+    ok('pagos: leer repetir', a?.dia_del_mes === 13 && a.nota === 'Sale de IM' && b?.dias_semana?.join() === 'LU,JU' && leerRepetir('Hay que repetir: mes 13') === null && leerRepetir(undefined) === null)
+  }
   ok('pagos: rrule día hábil', rrule({ cada: 'mes', dia_habil: 13 }, '2027-01-13') === 'RRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYMONTHDAY=11,12,13;BYSETPOS=-1')
   ok('pagos: entre semana queda igual', proximoDiaHabil(13, '2026-12-23') === '2027-01-13')
   ok('pagos: domingo → viernes', proximoDiaHabil(17, '2026-12-23') === '2027-01-15')
