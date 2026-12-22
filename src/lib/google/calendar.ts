@@ -273,6 +273,8 @@ export interface Repeticion {
   hasta?: string
   /** Or a fixed number of times. */
   veces?: number
+  /** Monthly: this day (3–28), or the Friday before when it falls on a weekend. */
+  dia_habil?: number
 }
 
 export interface EventoLibre {
@@ -314,6 +316,8 @@ export function rrule(r: Repeticion, primera: string): string {
     const dias = r.dias && r.dias.length > 0 ? r.dias : [diaSemanaDe(primera)]
     parts.push(`BYDAY=${dias.map((d) => BYDAY[d]).join(',')}`)
   }
+  // The LAST weekday of {N-2, N-1, N}: N itself, or the Friday before when N is a Saturday or a Sunday.
+  if (r.cada === 'mes' && r.dia_habil) parts.push('BYDAY=MO,TU,WE,TH,FR', `BYMONTHDAY=${r.dia_habil - 2},${r.dia_habil - 1},${r.dia_habil}`, 'BYSETPOS=-1')
   if (r.veces && r.veces > 0) parts.push(`COUNT=${Math.min(r.veces, 400)}`)
   // UNTIL is inclusive of the whole Cancún day: 23:59:59 local = 04:59:59Z next day.
   else if (r.hasta) parts.push(`UNTIL=${addDays(r.hasta, 1).replace(/-/g, '')}T045959Z`)
@@ -346,6 +350,35 @@ export async function crearEventoLibre(e: EventoLibre): Promise<{ id: string; li
   const id = String(json?.id ?? '')
   if (!id) throw new GoogleError('Calendar no devolvió id del evento')
   return { id, link: typeof json?.htmlLink === 'string' ? json.htmlLink : null }
+}
+
+/** The next date for day `dia` of the month (on or after `desde`), moved to the Friday before when it falls on a weekend. */
+export function proximoDiaHabil(dia: number, desde: string): string {
+  let [y, m] = desde.split('-').map(Number)
+  for (;;) {
+    let f = `${y}-${String(m).padStart(2, '0')}-${String(dia).padStart(2, '0')}`
+    while (['SA', 'DO'].includes(diaSemanaDe(f))) f = addDays(f, -1)
+    if (f >= desde) return f
+    m += 1
+    if (m > 12) { m = 1; y += 1 }
+  }
+}
+
+/**
+ * Same event, same id: asking twice for the same alarm updates it instead of
+ * leaving two on the calendar (and brings it back if it had been deleted).
+ */
+export async function guardarEventoRepetido(id: string, e: EventoLibre): Promise<'creado' | 'actualizado'> {
+  const body = cuerpoEventoLibre(e)
+  try {
+    await llamar('POST', '', { ...body, id })
+    return 'creado'
+  } catch (err) {
+    // Google answers 409 "The requested identifier already exists" [duplicate].
+    if (!/\[duplicate|identifier already exists/i.test(err instanceof Error ? err.message : '')) throw err
+    await llamar('PATCH', `/${id}`, { ...body, status: 'confirmed' })
+    return 'actualizado'
+  }
 }
 
 /** "jueves 2:00 pm · cada semana hasta 1 dic" — how the plan and the confirmation describe a repetition. */

@@ -186,7 +186,7 @@ ok('¿qué cerré ayer? → pregunta libre', parse('¿qué cerré ayer?').kind =
 // ── Fase 12b: free / repeating Calendar events, Google errors explained ──
 {
   const { validarAcciones, repeticion } = await import('@/lib/asistente/interprete')
-  const { rrule, describirRepeticion, primeraFechaEn, diaSemanaDe } = await import('@/lib/google/calendar')
+  const { rrule, describirRepeticion, primeraFechaEn, diaSemanaDe, proximoDiaHabil } = await import('@/lib/google/calendar')
   const { explicarErrorGoogle } = await import('@/lib/google/oauth')
   const acc = validarAcciones({ acciones: [
     { tipo: 'evento', titulo: 'Love on Hire', fecha: '2026-11-12', hora: '14:00', nota: 'GL', repetir: { cada: 'semana', dias: ['JU'], hasta: '2026-12-01' } },
@@ -201,6 +201,11 @@ ok('¿qué cerré ayer? → pregunta libre', parse('¿qué cerré ayer?').kind =
   ok('12b: repeticion rechaza basura', repeticion('x') === undefined && repeticion({ cada: 'nunca' }) === undefined)
   ok('12b: rrule semanal hasta', rrule({ cada: 'semana', dias: ['JU'], hasta: '2026-12-01' }, '2026-11-12') === 'RRULE:FREQ=WEEKLY;BYDAY=TH;UNTIL=20261202T045959Z', rrule({ cada: 'semana', dias: ['JU'], hasta: '2026-12-01' }, '2026-11-12'))
   ok('12b: rrule 8 veces', rrule({ cada: 'semana', dias: ['SA'], veces: 8 }, '2026-11-14') === 'RRULE:FREQ=WEEKLY;BYDAY=SA;COUNT=8')
+  ok('pagos: rrule día hábil', rrule({ cada: 'mes', dia_habil: 13 }, '2027-01-13') === 'RRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYMONTHDAY=11,12,13;BYSETPOS=-1')
+  ok('pagos: entre semana queda igual', proximoDiaHabil(13, '2026-12-23') === '2027-01-13')
+  ok('pagos: domingo → viernes', proximoDiaHabil(17, '2026-12-23') === '2027-01-15')
+  ok('pagos: sábado → viernes', proximoDiaHabil(13, '2027-02-01') === '2027-02-12')
+  ok('pagos: hoy cuenta, ayer no', proximoDiaHabil(22, '2026-12-22') === '2026-12-22' && proximoDiaHabil(22, '2026-12-23') === '2027-01-22')
   ok('12b: rrule sin fin', rrule({ cada: 'semana', dias: ['VI'] }, '2026-11-13') === 'RRULE:FREQ=WEEKLY;BYDAY=FR')
   ok('12b: diaSemanaDe', diaSemanaDe('2026-11-12') === 'JU' && diaSemanaDe('2026-11-14') === 'SA')
   ok('12b: primeraFechaEn corrige un jueves dicho como miércoles', primeraFechaEn('2026-11-11', ['JU']) === '2026-11-12')

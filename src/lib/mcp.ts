@@ -9,7 +9,7 @@
 // secreto del servidor. Quien no tiene la URL completa no entra.
 
 import { siguienteCap } from '@/lib/series'
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import { createServerClient } from '@/lib/supabase-server'
 import { ejecutarAccion } from '@/lib/asistente/acciones'
 import { bloquesDelDia, cargarPlantilla, diaDeLaSemana, elegirBloques, guardarCambioDia, hoyTeToca, lineaBloque, quitarCambioDia, semanaParaPrompt, textoHoyTeToca } from '@/lib/asistente/bloques'
@@ -22,6 +22,7 @@ import { cargarCuentas } from '@/lib/correo/cuentas'
 import { decidirCorreo, remitenteCorto, resolverCorreos } from '@/lib/correo/decisiones'
 import { correosPendientes, type CorreoLite } from '@/lib/correo/pendientes'
 import { agregarACalendar, sincronizarTarea, type ResultadoSync } from '@/lib/google/sync'
+import { borrarEvento, diaSemanaDe, guardarEventoRepetido, primeraFechaEn, proximoDiaHabil, type DiaSemana, type Repeticion } from '@/lib/google/calendar'
 import type { Cambios } from '@/lib/parser'
 import type { Priority } from '@/types'
 import { sinHtml } from '@/lib/asistente/html'
@@ -594,6 +595,73 @@ export const HERRAMIENTAS: Herramienta[] = [
       const texto = str(a.texto)
       if (!texto) throw new Error('dime qué escribo en la nota')
       return await ejecutarNota({ company_id: e.id, company_name: e.name, modo: modo === 'agregar' ? 'agregar' : 'reemplazar', texto: texto.slice(0, 2000) })
+    },
+  },
+  {
+    name: 'alarma_repetida',
+    description:
+      'Alarmas que se repiten SOLAS en el Google Calendar de Gabby, cada mes o cada semana ("el 13 de cada mes pagar la Amex", "todos los lunes a las 9"). No crean tareas. Mensual: dia_del_mes (3 a 28); si ese día cae sábado o domingo suena el viernes anterior. Semanal: dias_semana. Suenan a la hora exacta (9:00 si no dijo otra). Pedir la misma alarma (misma empresa, título y día) la actualiza, no la duplica. "borrar" quita la serie entera por su id: solo si ella lo pidió.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        accion: { type: 'string', enum: ['crear', 'borrar'] },
+        alarmas: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 30,
+          items: {
+            type: 'object',
+            properties: {
+              titulo: { type: 'string', description: 'Lo que debe decir la alarma, sin la empresa.' },
+              empresa: { type: 'string', description: 'IM, PD, DATAVIA, Personal, Chelsea…' },
+              nota: { type: 'string', description: 'Detalle: de qué cuenta sale, montos, qué revisar.' },
+              hora: { type: 'string', description: 'HH:MM en 24 h (por defecto 09:00).' },
+              dia_del_mes: { type: 'number', description: 'Mensual: el día en que suena (3 a 28).' },
+              dias_semana: { type: 'array', items: { type: 'string', enum: ['LU', 'MA', 'MI', 'JU', 'VI', 'SA', 'DO'] }, description: 'Semanal: qué días.' },
+              desde: { type: 'string', description: 'Primera fecha posible YYYY-MM-DD (por defecto mañana).' },
+            },
+            required: ['titulo', 'empresa'],
+            additionalProperties: false,
+          },
+        },
+        ids: { type: 'array', items: { type: 'string' }, description: 'Para borrar: los ids que devolvió "crear".' },
+      },
+      required: ['accion'],
+      additionalProperties: false,
+    },
+    soloLectura: false,
+    run: async (a) => {
+      if (a.accion === 'borrar') {
+        const ids = Array.isArray(a.ids) ? a.ids.filter((x): x is string => typeof x === 'string' && /^ghqr[0-9a-f]{32}$/.test(x)) : []
+        if (ids.length === 0) throw new Error('dime los ids de las alarmas que borro')
+        for (const id of ids) await borrarEvento(id)
+        return `🗑 ${ids.length} ${ids.length === 1 ? 'alarma borrada' : 'alarmas borradas'} del calendario`
+      }
+      const lista = Array.isArray(a.alarmas) ? (a.alarmas as Args[]) : []
+      if (lista.length === 0) throw new Error('dime qué alarmas creo')
+      const lineas: string[] = []
+      for (const x of lista) {
+        const titulo = str(x.titulo)
+        try {
+          const e = await empresaDe(str(x.empresa))
+          if (!titulo || !e) throw new Error('falta el título o la empresa')
+          const desde = ymd(x.desde) ?? addDays(cancunYmd(), 1)
+          const hora = hhmm(x.hora) ?? '09:00'
+          const dias = Array.isArray(x.dias_semana) ? (x.dias_semana as DiaSemana[]).filter((d) => ['LU', 'MA', 'MI', 'JU', 'VI', 'SA', 'DO'].includes(d)) : []
+          const dia = typeof x.dia_del_mes === 'number' ? Math.round(x.dia_del_mes) : null
+          if ((dia === null) === (dias.length === 0)) throw new Error('dime dia_del_mes o dias_semana (uno de los dos)')
+          if (dia !== null && (dia < 3 || dia > 28)) throw new Error('dia_del_mes va del 3 al 28')
+          const repetir: Repeticion = dia !== null ? { cada: 'mes', dia_habil: dia } : { cada: 'semana', dias }
+          const fecha = dia !== null ? proximoDiaHabil(dia, desde) : primeraFechaEn(desde, dias)
+          const clave = [plano(e.name), plano(titulo), dia ?? dias.join('')].join('|')
+          const id = `ghqr${createHash('sha256').update(clave).digest('hex').slice(0, 32)}`
+          const r = await guardarEventoRepetido(id, { titulo: `⏰ ${e.name.trim()} · ${titulo.slice(0, 200)}`, fecha, hora, duracion_min: 15, nota: str(x.nota)?.slice(0, 1000) ?? null, repetir, aviso_min: 0 })
+          lineas.push(`✅ [${id}] ${titulo} · ${dia !== null ? `cada mes, día ${dia}` : `cada semana, ${dias.join(' y ')}`} ${hora} · primera: ${diaSemanaDe(fecha)} ${fecha} · ${r}`)
+        } catch (err) {
+          lineas.push(`⚠️ ${titulo ?? '(sin título)'}: ${mensajeError(err)}`)
+        }
+      }
+      return lineas.join('\n')
     },
   },
   {
